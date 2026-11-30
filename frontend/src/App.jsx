@@ -609,6 +609,10 @@ export default function App() {
       ) : (
       <>
       <main className="shell">
+        {/* Intro, audience cards and headline stats share one grid: on a
+            laptop the stats fill the space beside the intro; narrower
+            screens stack them in source order below the cards. */}
+        <div className="home-top">
         <section className="page-head hero" id="find">
           <p className="hero-kicker">Independent adviser intelligence · from the public record</p>
           <h1>Know who manages your wealth.</h1>
@@ -671,18 +675,15 @@ export default function App() {
           </div>
         </nav>
 
-        {error && <div className="state error">{error}</div>}
-        {!error && !data && <div className="state">Loading firm data…</div>}
-
         {stats && (
-          <section className="tiles" aria-label="Industry totals">
+          <section className="tiles hero-tiles" aria-label="Industry totals">
             <StatTile label="Firms tracked" value={fmtCount(data.count)} sub="SEC-registered advisers" />
             <StatTile
               label="Firms managing ≥ $1B"
               value={fmtCount(stats.billionCount)}
               sub={`hold ${Math.round(stats.billionShare * 100)}% of reported AUM`}
             />
-            <StatTile label="Median firm AUM" value={compactUsd(stats.median)} />
+            <StatTile label="Median firm AUM" value={compactUsd(stats.median)} sub="half of firms manage less" />
             <StatTile
               label="Performance-based fees"
               value={`${Math.round(stats.perfShare * 100)}%`}
@@ -704,7 +705,10 @@ export default function App() {
             />
           </section>
         )}
+        </div>
 
+        {error && <div className="state error">{error}</div>}
+        {!error && !data && <div className="state">Loading firm data…</div>}
 
         <DealPatternsSection patterns={dealPatterns} />
 
