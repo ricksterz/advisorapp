@@ -4597,7 +4597,8 @@ tbody tr:hover {
   }
 
   .firms-table .firm-favicon,
-  .firms-table .firm-site {
+  .firms-table .firm-site,
+  .firms-table .firm-segment {
     display: none;
   }
 
