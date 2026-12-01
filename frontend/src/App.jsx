@@ -180,7 +180,7 @@ function FirmNameCell({ firm, siteOverrides, snapshot }) {
         <a className="crd-link" href={iapdUrl(firm.crd)} target="_blank" rel="noreferrer">
           CRD {firm.crd}
         </a>
-        {segment && <> · {SEGMENT_BY_ID[segment].label}</>}
+        {segment && <span className="firm-segment"> · {SEGMENT_BY_ID[segment].label}</span>}
       </div>
       {host && (
         <div className="firm-sub firm-site">
