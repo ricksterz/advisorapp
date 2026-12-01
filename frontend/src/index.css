@@ -173,7 +173,7 @@ select {
 
 .tile .sub {
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 12.5px;
   margin-top: 4px;
 }
 
@@ -2991,6 +2991,7 @@ tbody tr:hover {
 
 .page-head.hero h1 {
   font-size: clamp(30px, 5.2vw, 46px);
+  text-wrap: balance;
   line-height: 1.06;
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -3065,7 +3066,7 @@ tbody tr:hover {
 
 .pathway-sub {
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.45;
 }
 
@@ -4462,5 +4463,41 @@ tbody tr:hover {
 
   .benchmark-page .limit-list li {
     break-inside: avoid;
+  }
+}
+
+/* Homepage top: intro | stats side by side on laptops and up, audience
+   cards full width beneath. Below 1024px the areas stack in reading order
+   (intro, cards, stats), as before. */
+.home-top {
+  display: grid;
+  grid-template-areas: 'hero' 'paths' 'tiles';
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home-top > .hero { grid-area: hero; }
+.home-top > .pathways { grid-area: paths; }
+.home-top > .hero-tiles { grid-area: tiles; }
+
+@media (min-width: 1024px) {
+  .home-top {
+    grid-template-areas: 'hero tiles' 'paths paths';
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: center;
+  }
+
+  .home-top > .hero-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 18px 0 0;
+  }
+
+  .hero-tiles .tile {
+    padding: 13px 16px;
+  }
+
+  .hero-tiles .tile .value {
+    font-size: 24px;
   }
 }
