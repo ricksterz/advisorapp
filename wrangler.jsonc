@@ -10,7 +10,13 @@
 {
   "name": "advisorapp",
   "compatibility_date": "2026-07-01",
+  // Only /assets/* reaches this Worker (run_worker_first), so a missing
+  // bundle is a 404 instead of the SPA shell cached for a year. See the
+  // file's header for the deploy-rollout failure it prevents.
+  "main": "worker/index.js",
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/assets/*"],
     "directory": "./frontend/dist",
     // Serves firm/105958.html at /firm/105958 — no trailing slash, matching
     // the URLs in sitemap.xml and the canonical tags. This is the current
