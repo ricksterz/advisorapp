@@ -625,7 +625,7 @@ export default function App() {
             firms={data?.firms}
             className="hero-search"
             advisors
-            placeholder="Find a firm or advisor by name, or a firm by CRD"
+            placeholder="Firm or advisor name, or a firm’s CRD"
             label="Find a firm or advisor"
           />
           <p className="hero-proof">
@@ -961,6 +961,7 @@ export default function App() {
                   ))}
                 </select>
               )}
+              <div className="chip-row">
               <button
                 type="button"
                 className="chip"
@@ -1024,6 +1025,7 @@ export default function App() {
                     {d.label}
                   </button>
                 ))}
+              </div>
               <span className="result-count">
                 {firms.length.toLocaleString()} of {data.count.toLocaleString()} firms
               </span>

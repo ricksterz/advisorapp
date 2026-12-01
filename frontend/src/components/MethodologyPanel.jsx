@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FACTORS } from '../benchmarking/factors.js'
 import { RISK_SIGNALS } from '../benchmarking/screens.js'
 import { normalizedWeights } from '../benchmarking/engine.js'
@@ -59,6 +60,9 @@ function NumberField({ label, value, onChange, min = 0, max = 999, step = 1 }) {
 export default function MethodologyPanel({ config, onChange }) {
   const presetId = matchingPresetId(config)
   const weights = normalizedWeights(config.weights)
+  // Below laptop width the controls start folded so the rankings they
+  // drive come right after the intro; a shared custom view opens them.
+  const [open, setOpen] = useState(() => !presetId)
 
   const set = (path, value) => {
     const next = cloneConfig(config)
@@ -74,7 +78,7 @@ export default function MethodologyPanel({ config, onChange }) {
   const syncUrl = () => window.history.replaceState(null, '', urlForConfig(config))
 
   return (
-    <div className="method-panel">
+    <div className={`method-panel${open ? '' : ' mp-folded'}`}>
       <div className="mp-toolbar">
         <select
           value={presetId ?? 'custom'}
@@ -91,6 +95,15 @@ export default function MethodologyPanel({ config, onChange }) {
         </select>
         {!presetId && <span className="mp-custom-badge">Custom</span>}
         <span className="spacer" />
+        <button
+          type="button"
+          className="chip mp-toggle"
+          aria-expanded={open}
+          aria-controls="mp-groups"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Hide settings' : 'Adjust settings'}
+        </button>
         <CopyLinkButton
           url={urlForConfig(config)}
           label="Copy link to this view"
@@ -98,7 +111,7 @@ export default function MethodologyPanel({ config, onChange }) {
         />
       </div>
 
-      <div className="mp-groups">
+      <div className="mp-groups" id="mp-groups">
         <fieldset className="mp-group">
           <legend>Standing-score weights</legend>
           {FACTORS.map((f) => (
