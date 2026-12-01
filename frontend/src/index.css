@@ -4501,3 +4501,107 @@ tbody tr:hover {
     font-size: 24px;
   }
 }
+
+/* ---------- phones and iPad portrait ---------- */
+
+/* The arrow stays on the title's last word instead of wrapping alone. */
+.pathway-title::after {
+  content: '\00a0→';
+}
+
+.mp-toolbar .chip {
+  white-space: nowrap;
+}
+
+/* The settings toggle only matters where the controls fold away. */
+.mp-toggle {
+  display: none;
+}
+
+/* Filter chips sit inline with the search and selects on wider screens. */
+.chip-row {
+  display: contents;
+}
+
+@media (max-width: 1023px) {
+  .mp-toggle {
+    display: inline-block;
+  }
+
+  .method-panel.mp-folded .mp-groups {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .mp-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .mp-toolbar select {
+    flex: 1 1 100%;
+  }
+
+  .mp-toolbar .spacer {
+    display: none;
+  }
+
+  /* One swipeable row of filters instead of five wrapped rows. */
+  .chip-row {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 8px;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chip-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip-row .chip {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .controls select {
+    flex: 1 1 140px;
+  }
+
+  .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  /* A narrow pinned firm column keeps the name in view while the figures
+     scroll; the website line is dropped to keep rows short. */
+  .firms-table th:first-child,
+  .firms-table td:first-child {
+    position: sticky;
+    left: 0;
+    min-width: 150px;
+    width: 150px;
+    padding-left: 12px;
+    box-shadow: 1px 0 0 var(--grid);
+  }
+
+  .firms-table td:first-child {
+    position: sticky;
+  }
+
+  .firms-table .firm-name {
+    font-size: 13px;
+  }
+
+  .firms-table .firm-favicon,
+  .firms-table .firm-site {
+    display: none;
+  }
+
+  .firms-table .firm-sub {
+    white-space: normal;
+  }
+}
