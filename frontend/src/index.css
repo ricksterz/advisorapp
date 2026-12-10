@@ -4546,33 +4546,9 @@ tbody tr:hover {
     display: none;
   }
 
-  /* One swipeable row of filters instead of five wrapped rows. */
-  .chip-row {
-    display: flex;
-    flex: 1 1 100%;
-    gap: 8px;
-    overflow-x: auto;
-    margin: 0 -16px;
-    padding: 0 16px 2px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .chip-row::-webkit-scrollbar {
-    display: none;
-  }
-
-  .chip-row .chip {
-    flex: none;
-    white-space: nowrap;
-  }
-
-  .controls select {
-    flex: 1 1 140px;
-  }
-
   .search {
-    flex-basis: 100%;
+    flex: 1 1 0;
+    min-width: 0;
     max-width: none;
   }
 
@@ -4604,5 +4580,225 @@ tbody tr:hover {
 
   .firms-table .firm-sub {
     white-space: normal;
+  }
+}
+
+/* ---------- glass chrome, phone tab bar and filter sheet ---------- */
+
+/* Frosted header: the page shows through, blurred and slightly saturated,
+   so long pages scroll under it instead of vanishing behind a slab. */
+.topbar {
+  background: color-mix(in srgb, var(--page) 72%, transparent);
+  -webkit-backdrop-filter: saturate(170%) blur(18px);
+  backdrop-filter: saturate(170%) blur(18px);
+  border-bottom-color: color-mix(in srgb, var(--hairline) 70%, transparent);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar,
+  .tabbar {
+    background: color-mix(in srgb, var(--page) 96%, transparent);
+  }
+}
+
+.tabbar,
+.filter-toggle,
+.sheet-head,
+.sheet-done,
+.sheet-backdrop {
+  display: none;
+}
+
+/* On wider screens the filters stay inline beside the search. */
+.filter-body {
+  display: contents;
+}
+
+@media (max-width: 640px) {
+  .topnav {
+    display: none;
+  }
+
+  body {
+    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--page) 72%, transparent);
+    -webkit-backdrop-filter: saturate(170%) blur(18px);
+    backdrop-filter: saturate(170%) blur(18px);
+    border-top: 1px solid color-mix(in srgb, var(--hairline) 70%, transparent);
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 46px;
+    color: var(--ink-3);
+    font-size: 10.5px;
+    font-weight: 550;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tab.active {
+    color: var(--accent);
+  }
+
+  .tab-icon {
+    position: relative;
+    display: block;
+    height: 22px;
+  }
+
+  .tab-icon svg {
+    display: block;
+  }
+
+  .tab-count {
+    position: absolute;
+    top: -4px;
+    left: 15px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Search and one Filters button share a row; everything else opens in
+     a sheet from the bottom edge. */
+  .filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+  }
+
+  .filter-body {
+    display: none;
+  }
+
+  .filter-body.open {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    max-height: 85vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 22px 16px calc(16px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--hairline);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.35);
+    animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* grab handle */
+  .filter-body.open::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--hairline);
+  }
+
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 16px;
+  }
+
+  .sheet-clear {
+    background: none;
+    border: 0;
+    color: var(--accent);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 6px 0;
+  }
+
+  .sheet-clear:disabled {
+    color: var(--ink-3);
+    cursor: default;
+  }
+
+  .filter-body.open select {
+    width: 100%;
+    padding: 11px 12px;
+  }
+
+  .filter-body.open .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .filter-body.open .chip {
+    padding: 9px 14px;
+  }
+
+  .sheet-done {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 13px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: rgb(0 0 0 / 0.45);
+    animation: fade-in 0.2s ease-out;
+  }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-body.open,
+  .sheet-backdrop {
+    animation: none;
   }
 }
