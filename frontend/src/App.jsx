@@ -303,6 +303,20 @@ export default function App() {
   const [segmentFilter, setSegmentFilter] = useState('')
   const [fundTypeFilter, setFundTypeFilter] = useState('')
   const [dealFilters, setDealFilters] = useState({})
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  // The phone filter sheet: hold the page still behind it and let Escape
+  // close it. On wider screens the sheet is just the inline filter row.
+  useEffect(() => {
+    if (!filtersOpen) return undefined
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => { if (e.key === 'Escape') setFiltersOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [filtersOpen])
   const [sortField, setSortField] = useState('aum')
   const [sortDir, setSortDir] = useState(SORT_DEFS.aum.defaultDir)
   // A second click on the active header reverses it; clicking a different
@@ -464,6 +478,31 @@ export default function App() {
     advisorBiosData,
   ])
 
+  const activeFilterCount =
+    (minAum > 0) + !!segmentFilter + !!fundTypeFilter + perfOnly + flaggedOnly + bioOnly +
+    familyOfficeOnly + brokerDealerOnly + Object.values(dealFilters).filter(Boolean).length
+
+  const clearFilters = () => {
+    setMinAum(0)
+    setSegmentFilter('')
+    setFundTypeFilter('')
+    setPerfOnly(false)
+    setFlaggedOnly(false)
+    setBioOnly(false)
+    setFamilyOfficeOnly(false)
+    setBrokerDealerOnly(false)
+    setDealFilters({})
+    resetPage()
+  }
+
+  const navItems = [
+    { id: 'pulse', label: 'Pulse', href: pulsePath(), active: pulse != null },
+    { id: 'compare', label: 'Compare', href: comparePath(), active: compare != null },
+    { id: 'fees', label: 'Fees', href: feesPath(), active: page === 'fees' },
+    { id: 'benchmark', label: 'Benchmark', href: benchmarkPath(), active: page === 'benchmark' },
+    { id: 'watchlist', label: 'Watchlist', href: watchlistPath(), active: page === 'watchlist', count: watchCount },
+  ]
+
   const snapshot = data?.generated_at?.slice(0, 10)
   const visible = firms.slice(0, limit)
   const resetPage = () => setLimit(PAGE)
@@ -488,38 +527,18 @@ export default function App() {
         )}
         <span className="spacer" />
         <nav className="topnav" aria-label="Main">
-          <a
-            className={`topbar-link${pulse != null ? ' active' : ''}`}
-            href={pulsePath()}
-            onClick={(e) => navigate(e, pulsePath())}
-          >
-            Pulse
-          </a>
-          <a
-            className={`topbar-link${compare != null ? ' active' : ''}`}
-            href={comparePath()}
-            onClick={(e) => navigate(e, comparePath())}
-          >
-            Compare
-          </a>
-          <a className={`topbar-link${page === 'fees' ? ' active' : ''}`} href={feesPath()} onClick={(e) => navigate(e, feesPath())}>
-            Fees
-          </a>
-          <a
-            className={`topbar-link${page === 'benchmark' ? ' active' : ''}`}
-            href={benchmarkPath()}
-            onClick={(e) => navigate(e, benchmarkPath())}
-          >
-            Benchmark
-          </a>
-          <a
-            className={`topbar-link${page === 'watchlist' ? ' active' : ''}`}
-            href={watchlistPath()}
-            onClick={(e) => navigate(e, watchlistPath())}
-          >
-            Watchlist
-            {watchCount > 0 && <span className="nav-count" aria-label={`${watchCount} followed`}>{watchCount}</span>}
-          </a>
+          {navItems.map((item) => (
+            <a
+              key={item.id}
+              className={`topbar-link${item.active ? ' active' : ''}`}
+              href={item.href}
+              aria-current={item.active ? 'page' : undefined}
+              onClick={(e) => navigate(e, item.href)}
+            >
+              {item.label}
+              {item.count > 0 && <span className="nav-count" aria-label={`${item.count} followed`}>{item.count}</span>}
+            </a>
+          ))}
         </nav>
         {data && <span className="snapshot">SEC Form ADV · snapshot {data.generated_at.slice(0, 10)}</span>}
         <button
@@ -924,6 +943,28 @@ export default function App() {
                   onChange={(e) => { setQuery(e.target.value); resetPage() }}
                 />
               </span>
+              <button
+                type="button"
+                className="chip filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="filter-sheet"
+                onClick={() => setFiltersOpen(true)}
+              >
+                Filters
+                {activeFilterCount > 0 && <span className="nav-count">{activeFilterCount}</span>}
+              </button>
+              {filtersOpen && <div className="sheet-backdrop" onClick={() => setFiltersOpen(false)} />}
+              <div
+                className={`filter-body${filtersOpen ? ' open' : ''}`}
+                id="filter-sheet"
+                aria-label="Filters"
+              >
+              <div className="sheet-head">
+                <strong>Filters</strong>
+                <button type="button" className="sheet-clear" onClick={clearFilters} disabled={activeFilterCount === 0}>
+                  Clear all
+                </button>
+              </div>
               <select
                 value={minAum}
                 onChange={(e) => { setMinAum(Number(e.target.value)); resetPage() }}
@@ -1025,6 +1066,10 @@ export default function App() {
                     {d.label}
                   </button>
                 ))}
+              </div>
+              <button type="button" className="sheet-done" onClick={() => setFiltersOpen(false)}>
+                Show {firms.length.toLocaleString()} firms
+              </button>
               </div>
               <span className="result-count">
                 {firms.length.toLocaleString()} of {data.count.toLocaleString()} firms
@@ -1239,6 +1284,55 @@ export default function App() {
       )}
       </Suspense>
       <SiteFooter snapshot={data?.generated_at?.slice(0, 10)} />
+      {/* Phones: the same destinations as a bar under the thumb. It sits
+          outside the header because the header's backdrop-filter would
+          otherwise pin a fixed child to the header instead of the screen. */}
+      <nav className="tabbar" aria-label="Main">
+        {navItems.map((item) => (
+          <a
+            key={item.id}
+            className={`tab${item.active ? ' active' : ''}`}
+            href={item.href}
+            aria-current={item.active ? 'page' : undefined}
+            onClick={(e) => navigate(e, item.href)}
+          >
+            <span className="tab-icon" aria-hidden="true">
+              {TAB_ICONS[item.id]}
+              {item.count > 0 && <span className="tab-count">{item.count}</span>}
+            </span>
+            <span className="tab-label">{item.label}</span>
+          </a>
+        ))}
+      </nav>
     </>
   )
+}
+
+const iconProps = {
+  width: 22,
+  height: 22,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+}
+
+const TAB_ICONS = {
+  pulse: (
+    <svg {...iconProps}><path d="M3 12h4l2.5-6 5 12 2.5-6H21" /></svg>
+  ),
+  compare: (
+    <svg {...iconProps}><rect x="3.5" y="4" width="7" height="16" rx="1.5" /><rect x="13.5" y="4" width="7" height="16" rx="1.5" /></svg>
+  ),
+  fees: (
+    <svg {...iconProps}><circle cx="12" cy="12" r="8.5" /><path d="M14.8 9.2c-.5-.8-1.5-1.3-2.8-1.3-1.6 0-2.7.8-2.7 2 0 2.9 5.6 1.4 5.6 4.3 0 1.2-1.2 2-2.9 2-1.3 0-2.4-.5-2.9-1.4M12 6.5v11" /></svg>
+  ),
+  benchmark: (
+    <svg {...iconProps}><path d="M4 20V11M10 20V5M16 20v-7M21 20H3" /></svg>
+  ),
+  watchlist: (
+    <svg {...iconProps}><path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.6-5 2.6.9-5.6-4-4 5.6-.8z" /></svg>
+  ),
 }
