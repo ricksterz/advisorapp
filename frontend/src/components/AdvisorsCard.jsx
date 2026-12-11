@@ -2,8 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { iapdIndividualUrl, matchesName, nameTokens, useFirmAdvisors } from '../advisors.js'
 import { fmtCount } from '../pulse.js'
+import { isPhone } from './usePhone.js'
 
+// Rows shown before "Show more". Phones get fewer: each row is a two-line
+// card there, so 25 of them run to nearly two screens.
 const PAGE = 25
+const PHONE_PAGE = 10
 
 /** The ?advisor= CRD a search result links with, if any. */
 const linkedAdvisor = () => {
@@ -20,7 +24,8 @@ export default function AdvisorsCard({ crd }) {
   const roster = useFirmAdvisors(crd)
   const [linked] = useState(linkedAdvisor)
   const [query, setQuery] = useState('')
-  const [shown, setShown] = useState(PAGE)
+  const [page] = useState(() => (isPhone() ? PHONE_PAGE : PAGE))
+  const [shown, setShown] = useState(page)
   const card = useRef(null)
   const highlight = useRef(null)
 
@@ -70,7 +75,7 @@ export default function AdvisorsCard({ crd }) {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
-              setShown(PAGE)
+              setShown(page)
             }}
           />
         </span>

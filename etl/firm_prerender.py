@@ -57,7 +57,9 @@ DISCLAIMER = (
     "this firm, the SEC or FINRA. This summary is derived from public records published by the "
     "U.S. government and is provided as is, without warranty as to its accuracy, completeness or "
     "timeliness. It does not constitute investment, legal or tax advice or a recommendation, and a "
-    "disclosure is not a finding of wrongdoing. Users are solely responsible for their "
+    "disclosure is not a finding of wrongdoing. Open Disclosure is not a consumer reporting "
+    "agency, and the information may not be used for employment, credit, insurance or other "
+    "purposes governed by the FCRA. Users are solely responsible for their "
     "interpretation of this information and should verify it against the official record."
 )
 
