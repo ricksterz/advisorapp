@@ -4802,3 +4802,120 @@ tbody tr:hover {
     animation: none;
   }
 }
+
+/* ---- Firm profile on phones ------------------------------------------- */
+
+.site-footer-compact {
+  padding-top: 14px;
+}
+
+@media (max-width: 640px) {
+  /* Headline tiles now sit inside the header block, above the tools. */
+  .detail-head > .tiles {
+    margin: 14px 0 4px;
+  }
+
+  /* Document links: one row you swipe, not eight chips stacked half a
+     screen deep. The row runs to the screen edges so it reads as scrollable. */
+  .doc-links {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin-left: -16px;
+    margin-right: -16px;
+    padding: 0 16px 2px;
+    scroll-padding: 0 16px;
+  }
+
+  .doc-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .doc-link {
+    flex: none;
+    max-width: 220px;
+    scroll-snap-align: start;
+  }
+
+  .doc-loading {
+    flex: none;
+    align-self: center;
+  }
+
+  /* Private funds: a card per fund (name, then type · domicile · size, then
+     providers) instead of a five-column table squeezed to 340px. */
+  .private-funds-card {
+    overflow-x: visible;
+  }
+
+  .private-funds-card table,
+  .private-funds-card tbody {
+    display: block;
+  }
+
+  .private-funds-card thead {
+    display: none;
+  }
+
+  .private-funds-card tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 0;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .private-funds-card tr:last-child {
+    border-bottom: 0;
+  }
+
+  .private-funds-card td,
+  .private-funds-card tr:last-child td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .private-funds-card .fund-name {
+    flex: 1 0 100%;
+    font-weight: 550;
+    color: var(--ink);
+    margin-bottom: 2px;
+  }
+
+  .private-funds-card .fund-type,
+  .private-funds-card .fund-domicile,
+  .private-funds-card .fund-gav {
+    color: var(--ink-2);
+    font-size: 12.5px;
+  }
+
+  .private-funds-card .fund-domicile::before,
+  .private-funds-card .fund-gav::before {
+    content: '\00a0·\00a0';
+    color: var(--ink-3);
+  }
+
+  .private-funds-card .fund-domicile:empty,
+  .private-funds-card .fund-type:empty {
+    display: none;
+  }
+
+  .private-funds-card .fund-gav {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .private-funds-card .fund-providers {
+    flex: 1 0 100%;
+    margin-top: 4px;
+  }
+
+  .private-funds-card .fund-providers:empty {
+    display: none;
+  }
+}
