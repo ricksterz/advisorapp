@@ -19,6 +19,7 @@ import { leverageHeadline, leverageProfile } from '../leverage.js'
 import { peerCohort } from '../peers.js'
 import { aumShare, firmSegment, firmTags, SEGMENT_BY_ID, useFundTypes } from '../segments.js'
 import AdvisorsCard from './AdvisorsCard.jsx'
+import { usePhone } from './usePhone.js'
 import DisclosuresCard from './DisclosuresCard.jsx'
 import GrowthCard from './GrowthCard.jsx'
 import LeverageCard from './LeverageCard.jsx'
@@ -189,15 +190,15 @@ function PrivateFundsCard({ crd }) {
         <tbody>
           {shown.map((f) => (
             <tr key={f.fund_id}>
-              <td>
+              <td className="fund-name">
                 {f.name}
                 {f.is_master_fund && <span className="fund-tag">master</span>}
                 {f.is_feeder_fund && <span className="fund-tag">feeder</span>}
               </td>
-              <td>{f.type}</td>
-              <td>{f.domicile}</td>
-              <td className="num">{fmtCompactUsd(f.gav)}</td>
-              <td>
+              <td className="fund-type">{f.type}</td>
+              <td className="fund-domicile">{f.domicile}</td>
+              <td className="num fund-gav">{fmtCompactUsd(f.gav)}</td>
+              <td className="fund-providers">
                 {f.providers.map((p, i) => (
                   <span key={`${p.role}-${p.name}-${i}`} className="fund-provider" title={PROVIDER_ROLE_LABELS[p.role] ?? p.role}>
                     {p.name}
@@ -589,6 +590,7 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
   const overrides = useWebsiteOverrides()
   const fundTypes = useFundTypes()
   usePageMeta(firm)
+  const phone = usePhone()
 
   if (!firm) {
     return (
@@ -612,6 +614,41 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
   const discShare = firm.aum_total
     ? Math.max(0, Math.min(1, (firm.aum_discretionary ?? 0) / firm.aum_total))
     : null
+
+  // The headline figures. Phones show them straight after the summary, ahead of
+  // the tools and document links, so they aren't a screen and a half down.
+  const tiles = (
+    <div className="tiles">
+      <div className="tile">
+        <div className="label">Regulatory AUM</div>
+        {/* Compact headline, exact figure below: the largest advisers report
+            13-digit AUM ("$2,196,452,587,467"), which overflowed the tile
+            and clipped mid-number. This also matches how AUM reads in the
+            History table directly beneath it. */}
+        <div className="value">{fmtCompactUsd(firm.aum_total)}</div>
+        <div className="sub">
+          {fmtUsd(firm.aum_total)}
+          {discShare != null && <> · {Math.round(discShare * 100)}% discretionary</>}
+        </div>
+      </div>
+      <div className="tile">
+        <div className="label">Advisory professionals</div>
+        <div className="value">{fmtCount(staffOf(firm))}</div>
+        {firm.employees_total != null && (
+          <div className="sub">{fmtCount(firm.employees_total)} employees total</div>
+        )}
+      </div>
+      <div className="tile">
+        <div className="label">Accounts</div>
+        <div className="value">{firm.accounts_total?.toLocaleString() ?? 'Not reported'}</div>
+      </div>
+      <div className="tile">
+        <div className="label">Disciplinary disclosures</div>
+        <div className="value">{fmtCount(firm.disciplinary_flag_count ?? 0)}</div>
+        <div className="sub">Form ADV Item 11 — see IAPD for the underlying records</div>
+      </div>
+    </div>
+  )
 
   return (
     <section className="firm-detail">
@@ -673,6 +710,7 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
           <p className="detail-headline">{leverageHeadline(leverage, firm.aum_total, fmtCompactUsd)}</p>
         )}
         <CompareStrip firm={firm} allFirms={allFirms} />
+        {phone && tiles}
         <nav className="firm-tools" aria-label={`Tools for ${firm.business_name || firm.legal_name}`}>
           <a data-track="select_firm_tool" data-track-tool="report" data-track-location="profile" className="firm-tool primary" href={reportPath(firm.crd)} onClick={(e) => navigate(e, reportPath(firm.crd))}>
             <span className="firm-tool-title">Intelligence report</span>
@@ -724,36 +762,7 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
         {docs.loading && <span className="doc-loading">checking SEC filings…</span>}
       </div>
 
-      <div className="tiles">
-        <div className="tile">
-          <div className="label">Regulatory AUM</div>
-          {/* Compact headline, exact figure below: the largest advisers report
-              13-digit AUM ("$2,196,452,587,467"), which overflowed the tile
-              and clipped mid-number. This also matches how AUM reads in the
-              History table directly beneath it. */}
-          <div className="value">{fmtCompactUsd(firm.aum_total)}</div>
-          <div className="sub">
-            {fmtUsd(firm.aum_total)}
-            {discShare != null && <> · {Math.round(discShare * 100)}% discretionary</>}
-          </div>
-        </div>
-        <div className="tile">
-          <div className="label">Advisory professionals</div>
-          <div className="value">{fmtCount(staffOf(firm))}</div>
-          {firm.employees_total != null && (
-            <div className="sub">{fmtCount(firm.employees_total)} employees total</div>
-          )}
-        </div>
-        <div className="tile">
-          <div className="label">Accounts</div>
-          <div className="value">{firm.accounts_total?.toLocaleString() ?? 'Not reported'}</div>
-        </div>
-        <div className="tile">
-          <div className="label">Disciplinary disclosures</div>
-          <div className="value">{fmtCount(firm.disciplinary_flag_count ?? 0)}</div>
-          <div className="sub">Form ADV Item 11 — see IAPD for the underlying records</div>
-        </div>
-      </div>
+      {!phone && tiles}
 
       <LeverageCard profile={leverage} firm={firm} />
       <GrowthCard crd={firm.crd} segment={segment} />
@@ -841,8 +850,9 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
         warranty as to its accuracy, completeness or timeliness. Segments, scores, rankings and
         comparisons are calculations performed by this site. Nothing on this page constitutes
         investment, legal or tax advice, a rating, or a recommendation to engage or avoid this firm
-        or any individual associated with it, and a disclosure is not a finding of wrongdoing. Users
-        are solely responsible for their interpretation of this information and should verify it
+        or any individual associated with it, and a disclosure is not a finding of wrongdoing. Open
+        Disclosure is not a consumer reporting agency, and the information may not be used for
+        employment, credit, insurance or other purposes governed by the FCRA. Users are solely responsible for their interpretation of this information and should verify it
         against the official record on{' '}
         <a href={`https://adviserinfo.sec.gov/firm/summary/${firm.crd}`} target="_blank" rel="noreferrer">
           adviserinfo.sec.gov
