@@ -2,8 +2,21 @@ import { legalPath, navigate } from '../router.js'
 
 // On every page. The short form of the disclaimer page (LegalPage.jsx);
 // sensitive sections add their own notice beside the figures as well.
-export default function SiteFooter({ snapshot }) {
+// compact: the link alone, for pages that already carry the full notice
+// beside their content (the firm profile), so it isn't printed twice.
+export default function SiteFooter({ snapshot, compact = false }) {
   const legal = legalPath()
+  if (compact) {
+    return (
+      <footer className="site-footer site-footer-compact" role="contentinfo">
+        <p>
+          <a href={legal} onClick={(e) => navigate(e, legal)}>
+            Disclaimer, terms of use and privacy
+          </a>
+        </p>
+      </footer>
+    )
+  }
   return (
     <footer className="site-footer" role="contentinfo">
       <p>

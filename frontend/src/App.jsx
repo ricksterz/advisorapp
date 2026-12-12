@@ -1283,7 +1283,16 @@ export default function App() {
       </>
       )}
       </Suspense>
-      <SiteFooter snapshot={data?.generated_at?.slice(0, 10)} />
+      {/* While a firm page's data loads, the pre-rendered summary (a sibling
+          of the React root) stands in below this tree; a full footer here
+          would sit above it and fill a phone's first screen. The firm profile
+          carries the full notice itself, so its footer is the link alone. */}
+      {!(firmCrd != null && prerendered && !data && !error) && (
+        <SiteFooter
+          snapshot={data?.generated_at?.slice(0, 10)}
+          compact={firmCrd != null && !firmView && data?.firms?.some((f) => f.crd === firmCrd)}
+        />
+      )}
       {/* Phones: the same destinations as a bar under the thumb. It sits
           outside the header because the header's backdrop-filter would
           otherwise pin a fixed child to the header instead of the screen. */}

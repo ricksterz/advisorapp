@@ -178,7 +178,7 @@ export default function BenchmarkPage({ allFirms, crd }) {
                             <tr key={m.id}>
                               <td>
                                 {m.label}
-                                <span className="bench-n"> · {m.n.toLocaleString()} peers with data</span>
+                                <span className="bench-n"><span className="bench-sep"> · </span>{m.n.toLocaleString()} peers with data</span>
                               </td>
                               <td className="num"><strong>{fmtMetric(m.kind, m.value)}</strong></td>
                               <td className="num">{m.n ? fmtMetric(m.kind, m.p25) : '—'}</td>
@@ -237,7 +237,7 @@ export default function BenchmarkPage({ allFirms, crd }) {
                       {prev.map((p) => (
                         <tr key={p.id}>
                           <td>{p.label}</td>
-                          <td>{p.firm ? 'Yes' : 'Not reported'}</td>
+                          <td className="bench-yesno">{p.firm ? 'Yes' : 'Not reported'}</td>
                           <td className="num">{p.share != null ? `${Math.round(p.share * 100)}%` : '—'}</td>
                         </tr>
                       ))}
