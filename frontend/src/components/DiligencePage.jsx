@@ -34,7 +34,14 @@ export default function DiligencePage({ firm, crd, allFirms, snapshot }) {
   const all = [...generated, ...custom]
   const prog = progress(all, state)
 
-  if (!firm) return <div className="state">No firm with CRD {crd} in this snapshot.</div>
+  if (!firm) {
+    return (
+      <div className="state">
+        <h1>Firm not found</h1>
+        No firm with CRD {crd} in this snapshot. It may have withdrawn its registration.
+      </div>
+    )
+  }
 
   const setAnswer = (id, patch) => {
     if (patch.status) track('update_questionnaire', { status: patch.status })

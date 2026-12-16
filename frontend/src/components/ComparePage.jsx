@@ -34,6 +34,8 @@ export default function ComparePage({ crds, allFirms, snapshot }) {
 
   usePageMeta({
     title: firms.length ? `Compare ${firms.map(nameOf).join(' vs ')} · Open Disclosure` : 'Compare advisers · Open Disclosure',
+    description:
+      'Compare up to four SEC-registered investment advisers side by side: AUM, staffing, client mix, fees, conflicts of interest, growth and disciplinary history, with peer percentiles and the differences that matter, from public Form ADV filings.',
     path: 'compare',
   })
 
