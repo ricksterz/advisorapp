@@ -39,7 +39,7 @@ def test_description_matches_the_frontend():
     # Same text as frontend/src/firmDescription.test.js.
     assert fp.description(PATHSTONE) == (
         "PATHSTONE (CRD 151736, NJ): wealth manager with $110B in regulatory AUM, 704 employees, "
-        "1 disciplinary disclosure. Fees, client mix, staffing and growth from SEC Form ADV filings."
+        "1 Item 11 yes answer. Fees, client mix, staffing and growth from SEC Form ADV filings."
     )
 
 
@@ -64,6 +64,9 @@ def test_body_summarizes_the_filing():
     assert "Wealth manager" in out and "$110B" in out and "59% discretionary" in out
     assert "Family-office style" in out  # "family office" in the legal name
     assert "365 advisory · 339 non-advisory" in out
+    assert "Item 11 yes answers" in out
+    assert "not a count of events" in out
+    assert "Disciplinary disclosures" not in out
     assert "faster than 99% of wealth managers that started above $100M" in out  # capped at 99
     assert "1,200 positions worth $9.5B. Largest: APPLE INC, MICROSOFT CORP." in out
     assert "adviserinfo.sec.gov/firm/summary/151736" in out

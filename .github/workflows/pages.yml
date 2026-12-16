@@ -73,11 +73,12 @@ jobs:
           npm ci
           npm run build
 
-      - name: SPA fallback, sitemap, robots.txt
+      - name: Sitemap and robots.txt
         run: |
-          # Pages has no SPA rewrite; a 404.html copy of index.html makes
-          # cold loads of /firm/:crd work.
-          cp frontend/dist/index.html frontend/dist/404.html
+          # 404.html is written later by gen_static_pages: a not-found shell
+          # with noindex and no homepage canonical, not a copy of index.html.
+          # Firm and tool routes are real files, so Pages does not need the
+          # homepage served for them.
           python -m etl.gen_sitemap --data frontend/public/firms.json \
             --site https://open-disclosure.com --out frontend/dist
 

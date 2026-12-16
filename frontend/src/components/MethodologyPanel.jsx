@@ -149,7 +149,7 @@ export default function MethodologyPanel({ config, onChange }) {
             onChange={(v) => set('top.minStaff', v)}
           />
           <NumberField
-            label="Max disciplinary disclosures"
+            label="Max Item 11 yes answers"
             value={config.top.maxDisclosures}
             onChange={(v) => set('top.maxDisclosures', v)}
           />

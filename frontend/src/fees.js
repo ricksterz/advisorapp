@@ -160,7 +160,69 @@ export const EXAMPLE_FLAT = {
 
 export const DEFAULT_ASSUMPTIONS = { assets: 10e6, years: 20, grossReturn: 6, flow: 0 }
 
-// ---- shareable state (?c=) ---------------------------------------------------
+// ---- shareable state (?c= or #c=) --------------------------------------------
+//
+// A copied link still carries the scenario in ?c= so existing links keep
+// working. That token is portfolio amounts and fee rates. It must not stay
+// in the URL once the page is open: Google Analytics records the full URL
+// (query string included) as page_location, and history updates re-send it.
+// claimSharedFeeScenario() runs before the analytics tag is configured,
+// stashes the token, and removes it from the address bar. The calculator
+// keeps the live scenario in sessionStorage so a refresh still restores it.
+
+export const FEE_STORAGE_KEY = 'od.feeScenario'
+
+// Held until the calculator's effect clears it. useState initializers can run
+// more than once before that effect (Strict Mode), so this stays readable
+// across those calls and is dropped once the scenario has been applied —
+// a later visit to /fees in the same document starts from defaults.
+let pendingFeeToken = null
+
+/** Token stashed by claimSharedFeeScenario, or null. Does not consume it. */
+export function peekSharedFeeScenario() {
+  return pendingFeeToken
+}
+
+export function clearSharedFeeScenario() {
+  pendingFeeToken = null
+}
+
+/** Address-bar path with the fee-scenario token removed. Other params and unrelated hashes stay. */
+export function stripFeeToken(href) {
+  const url = new URL(href)
+  url.searchParams.delete('c')
+  const rawHash = url.hash.startsWith('#') ? url.hash.slice(1) : ''
+  if (rawHash && new URLSearchParams(rawHash).has('c')) {
+    const hashParams = new URLSearchParams(rawHash)
+    hashParams.delete('c')
+    const next = hashParams.toString()
+    url.hash = next ? `#${next}` : ''
+  }
+  return url.pathname + url.search + url.hash
+}
+
+/**
+ * Read a shared scenario from ?c= or #c=, take it off the address bar, and
+ * return the raw token. Never throws. Call before any analytics config.
+ */
+export function claimSharedFeeScenario(win = typeof window === 'undefined' ? undefined : window) {
+  if (!win) return null
+  try {
+    const url = new URL(win.location.href)
+    const fromHash = new URLSearchParams((url.hash || '').replace(/^#/, '')).get('c')
+    const token = url.searchParams.get('c') || fromHash || null
+    if (!token) return null
+    pendingFeeToken = token
+    win.__odFeeScenario = token
+    win.__odFeeFromLink = true
+    const next = stripFeeToken(win.location.href)
+    const current = win.location.pathname + win.location.search + win.location.hash
+    if (next !== current) win.history.replaceState(win.history.state, '', next)
+    return token
+  } catch {
+    return null
+  }
+}
 
 function sanitizeScenario(s, fallback) {
   if (!s || typeof s !== 'object') return fallback
