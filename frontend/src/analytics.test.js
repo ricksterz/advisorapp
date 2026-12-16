@@ -4,6 +4,7 @@ import {
   INTERNAL_KEY,
   internalParam,
   isAutomated,
+  pageLocation,
   paramsFromDataset,
   resolveInternal,
   stripInternalParam,
@@ -71,6 +72,15 @@ function fakeWindow(href, stored = {}) {
   }
   return win
 }
+
+describe('page location', () => {
+  it('drops the fee-scenario token and any fragment before they can be sent', () => {
+    expect(pageLocation('https://open-disclosure.com/fees?firm=1&c=abc#c=zzz')).toBe(
+      'https://open-disclosure.com/fees?firm=1',
+    )
+    expect(pageLocation('https://open-disclosure.com/pulse/growth')).toBe('https://open-disclosure.com/pulse/growth')
+  })
+})
 
 describe('internal traffic', () => {
   it('reads the internal parameter', () => {

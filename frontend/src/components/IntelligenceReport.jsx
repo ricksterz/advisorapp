@@ -18,10 +18,10 @@ import { benchmarkPath, comparePath, diligencePath, firmPath, legalPath, navigat
 import { aumShare, firmSegment, firmTags, SEGMENT_BY_ID, useFundTypes } from '../segments.js'
 import { firmSources, ITEMS } from '../sources.js'
 import { fmtMultiple } from '../trajectory.js'
-import { usePageMeta } from '../pageMeta.js'
+import { FIRM_NOT_FOUND_TITLE, NOT_FOUND_DESCRIPTION, usePageMeta } from '../pageMeta.js'
 import { resolveWebsite, useWebsiteOverrides } from '../websiteOverrides.js'
 import CopyLinkButton from './CopyLinkButton.jsx'
-import { websiteHost } from './FirmDetail.jsx'
+import { firmDescription, websiteHost } from './FirmDetail.jsx'
 import { TrendLine } from './PulsePage.jsx'
 import WatchButton from './WatchButton.jsx'
 import { useTrackView } from '../analytics.js'
@@ -56,8 +56,10 @@ export function ReportSection({ n, title, children, id }) {
 // canonical (the served HTML for ?view= is the firm's own file).
 export function useReportMeta(firm, kind) {
   usePageMeta({
-    title: firm ? `${nameOf(firm)} — ${kind} · Open Disclosure` : `${kind} · Open Disclosure`,
+    title: firm ? `${nameOf(firm)} — ${kind} · Open Disclosure` : FIRM_NOT_FOUND_TITLE,
+    description: firm ? firmDescription(firm) : NOT_FOUND_DESCRIPTION,
     path: firm ? `firm/${firm.crd}` : null,
+    notFound: !firm,
   })
 }
 
@@ -86,7 +88,8 @@ export default function IntelligenceReport({ firm, crd, allFirms, snapshot }) {
   if (!firm) {
     return (
       <section className="report">
-        <div className="state">No firm with CRD {crd} in this snapshot.</div>
+        <h1>Firm not found</h1>
+        <div className="state">No firm with CRD {crd} in this snapshot. It may have withdrawn its registration.</div>
       </section>
     )
   }
@@ -170,9 +173,9 @@ export default function IntelligenceReport({ firm, crd, allFirms, snapshot }) {
             <div className="sub">Assets managed, not investment returns</div>
           </div>
           <div className="tile">
-            <div className="label">Item 11 disclosures</div>
+            <div className="label">Item 11 yes answers</div>
             <div className="value">{(firm.disciplinary_flag_count ?? 0).toLocaleString()}</div>
-            <div className="sub">Firm and affiliates; not findings</div>
+            <div className="sub">Yes answers, not a count of events</div>
           </div>
         </div>
         <h3 className="report-sub">Key observations</h3>
@@ -394,7 +397,7 @@ export default function IntelligenceReport({ firm, crd, allFirms, snapshot }) {
         )}
         {ctx.history?.quarters?.length > 1 && (
           <p className="detail-note">
-            Item 11 count by quarter:{' '}
+            Item 11 yes answers by quarter:{' '}
             {ctx.history.quarters.map((q, i) => `${fmtQuarter(q)} ${ctx.history.disciplinary_flag_count[i] ?? '—'}`).join(' · ')}.
           </p>
         )}

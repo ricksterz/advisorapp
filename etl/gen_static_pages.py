@@ -11,7 +11,9 @@ consolidated into the homepage and dropped from the index.
 This writes a real HTML file per route with the correct <head> already in it:
 dist/firm/{crd}.html, dist/pulse.html, dist/pulse/{section}.html. Cloudflare's
 static-asset host serves /firm/105958 from firm/105958.html automatically, and
-an unknown CRD still falls through to the SPA shell via not_found_handling.
+an unknown path is dist/404.html, which Cloudflare serves with status 404
+(not_found_handling "404-page"). That file is the app shell with a not-found
+title, noindex, and no homepage canonical — not a copy of the homepage.
 
 Firm pages also carry visible content and structured data (etl/firm_prerender.py):
 a summary of the firm's filing beside the React root, which the app replaces
@@ -239,6 +241,31 @@ def render_firm(template: str, firm: dict, site: str, extras: dict) -> str:
     return page.replace(ROOT_DIV, ROOT_DIV + firm_prerender.body(firm, extras), 1)
 
 
+NOT_FOUND_TITLE = "Page not found · Open Disclosure"
+NOT_FOUND_DESCRIPTION = (
+    "This page is not on Open Disclosure. The address may be mistyped, or the firm "
+    "may no longer be in the SEC’s registered-adviser snapshot."
+)
+
+
+def render_not_found(template: str) -> str:
+    """SPA shell for unknown URLs: not-found title, noindex, no homepage canonical.
+
+    The document still boots the app, so client-side routing keeps working when
+    a visitor follows a link off the 404. Crawlers that do not run JS already
+    see a not-found page rather than the homepage.
+    """
+    page = render(
+        template,
+        title=NOT_FOUND_TITLE,
+        description=NOT_FOUND_DESCRIPTION,
+        canonical="https://open-disclosure.com/",
+    )
+    page = _SUBSTITUTIONS["canonical"].sub("", page, count=1)
+    page = _SUBSTITUTIONS["og:url"].sub("", page, count=1)
+    return page.replace("</head>", '    <meta name="robots" content="noindex" />\n  </head>', 1)
+
+
 def generate(
     data_path: Path, site: str, out_dir: Path, max_files: int, extras_dir: Path | None = None
 ) -> int:
@@ -302,6 +329,11 @@ def generate(
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(page)
         written += 1
+
+    # Unknown URLs (and delisted /firm/<crd> paths, which have no file) are
+    # this document. Workers serves it with status 404; GitHub Pages does too.
+    (out_dir / "404.html").write_text(render_not_found(template))
+    written += 1
 
     total = sum(1 for p in out_dir.rglob("*") if p.is_file())
     if total > max_files:

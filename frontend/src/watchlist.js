@@ -221,8 +221,8 @@ export function detectChanges(baseline, firm) {
       kind: 'record',
       text:
         dNow > dThen
-          ? `Item 11 disclosures rose from ${dThen} to ${dNow}. A disclosure is a reason to read the record, not a finding of wrongdoing.`
-          : `Item 11 disclosures fell from ${dThen} to ${dNow}; matters can drop off as they age or are resolved.`,
+          ? `Item 11 yes answers rose from ${dThen} to ${dNow}. A yes answer is a reason to read the record, not a finding of wrongdoing.`
+          : `Item 11 yes answers fell from ${dThen} to ${dNow}; matters can drop off as they age or are resolved.`,
     })
   }
   if ((firm.affil_count ?? 0) !== (baseline.affil_count ?? 0)) {
@@ -273,7 +273,7 @@ export function recentQuarterChanges(history) {
   const d0 = history.disciplinary_flag_count?.[a]
   const d1 = history.disciplinary_flag_count?.[b]
   if (d0 != null && d1 != null && d1 > d0) {
-    out.push({ id: 'q-disc', kind: 'record', quarter: history.quarters[b], text: `Item 11 disclosures rose from ${d0} to ${d1} quarter over quarter.` })
+    out.push({ id: 'q-disc', kind: 'record', quarter: history.quarters[b], text: `Item 11 yes answers rose from ${d0} to ${d1} quarter over quarter.` })
   }
   return out
 }

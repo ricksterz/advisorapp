@@ -72,7 +72,12 @@ export default function WatchlistPage({ allFirms, snapshot }) {
   const crds = entries.map((e) => e.crd).sort((a, b) => a - b)
   const histories = useHistories(crds)
 
-  usePageMeta({ title: 'Watchlist · Open Disclosure', path: 'watchlist' })
+  usePageMeta({
+    title: 'Watchlist · Open Disclosure',
+    description:
+      'Follow investment advisers and see material changes in their SEC filings since you started following, with private notes kept in your browser.',
+    path: 'watchlist',
+  })
 
   const rows = entries
     .map((e) => {
@@ -91,7 +96,7 @@ export default function WatchlistPage({ allFirms, snapshot }) {
 
   const exportCsv = () => {
     const out = [
-      ['Firm', 'CRD', 'Business model', 'Regulatory AUM', 'Advisory staff', 'Item 11 disclosures', 'Following since', 'Baseline snapshot', 'Changes since following', 'Recent quarter changes', 'Note', 'IAPD'],
+      ['Firm', 'CRD', 'Business model', 'Regulatory AUM', 'Advisory staff', 'Item 11 yes answers', 'Following since', 'Baseline snapshot', 'Changes since following', 'Recent quarter changes', 'Note', 'IAPD'],
     ]
     for (const r of rows) {
       const f = r.firm
@@ -202,7 +207,7 @@ export default function WatchlistPage({ allFirms, snapshot }) {
                     <dl className="watch-figures">
                       <div><dt>AUM</dt><dd>{fmtCompactUsd(firm.aum_total)}</dd></div>
                       <div><dt>Advisory staff</dt><dd>{staffOf(firm)?.toLocaleString() ?? 'Not reported'}</dd></div>
-                      <div><dt>Disclosures</dt><dd>{firm.disciplinary_flag_count ?? 0}</dd></div>
+                      <div><dt>Item 11 yes answers</dt><dd>{firm.disciplinary_flag_count ?? 0}</dd></div>
                     </dl>
                   )}
                 </div>
@@ -249,7 +254,7 @@ export default function WatchlistPage({ allFirms, snapshot }) {
           </ul>
           <p className="pulse-disclaimer">
             “Material change” compares the firm’s current filing data with the figures recorded when you followed it: AUM moves of
-            10% or more, advisory headcount moves of 15% or more, any change in Item 11 disclosures, fee types, affiliations or
+            10% or more, advisory headcount moves of 15% or more, any change in Item 11 yes answers, fee types, affiliations or
             broker-dealer status. Filings can lag events by months; check IAPD for the official record. The watchlist lives in this
             browser’s storage, so clearing site data removes it — export a CSV to keep a copy.
           </p>

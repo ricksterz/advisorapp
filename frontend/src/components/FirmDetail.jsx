@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
-
 import { staffOf } from '../benchmarking/factors.js'
 import { percentiler } from '../benchmarking/engine.js'
+import { FIRM_NOT_FOUND_TITLE, NOT_FOUND_DESCRIPTION, usePageMeta } from '../pageMeta.js'
 import { BASE, benchmarkPath, comparePath, diligencePath, legalPath, navigate, reportPath } from '../router.js'
 import WatchButton from './WatchButton.jsx'
 import { DEAL_FLAG_DEFS, useDealFlags } from '../dealFlags.js'
@@ -441,7 +440,7 @@ function FirmHistoryCard({ crd }) {
             <th>Quarter</th>
             <th className="num">AUM</th>
             <th className="num">Advisory staff</th>
-            <th className="num">Disclosures</th>
+            <th className="num" title="Item 11 yes answers, not a count of events">Item 11</th>
           </tr>
         </thead>
         <tbody>
@@ -461,13 +460,13 @@ function FirmHistoryCard({ crd }) {
         not that nothing changed. Advisory-staff counts can swing sharply between quarters for
         reasons unrelated to hiring or layoffs: Form ADV Item 5.B’s basis for the count is not
         always applied consistently filing to filing, so a jump is a prompt to check the underlying
-        filing, not evidence of a real event on its own.
+        filing, not evidence of a real event on its own. The Item 11 column counts yes answers on
+        Form ADV, not dated events.
       </DataNote>
     </div>
   )
 }
 
-const DEFAULT_TITLE = 'Open Disclosure — Investment adviser due diligence from SEC filings'
 const SITE_URL = 'https://open-disclosure.com'
 
 // Per-firm title + meta description, applied on client-side navigation.
@@ -490,32 +489,21 @@ export function firmDescription(firm) {
   const facts = [`${kind}${fmtCompactUsd(firm.aum_total)} in regulatory AUM`]
   if (firm.employees_total != null) facts.push(`${firm.employees_total.toLocaleString()} employees`)
   const disclosures = firm.disciplinary_flag_count ?? 0
-  facts.push(`${disclosures} disciplinary disclosure${disclosures === 1 ? '' : 's'}`)
+  facts.push(`${disclosures} Item 11 yes answer${disclosures === 1 ? '' : 's'}`)
   return (
     `${name} (CRD ${firm.crd}${firm.state ? `, ${firm.state}` : ''}): ${facts.join(', ')}. ` +
     'Fees, client mix, staffing and growth from SEC Form ADV filings.'
   )
 }
 
-function usePageMeta(firm) {
-  useEffect(() => {
-    if (!firm) return undefined
-    const name = firm.business_name || firm.legal_name
-    document.title = `${name} — Form ADV profile · Open Disclosure`
-    const meta = document.querySelector('meta[name="description"]')
-    const prev = meta?.getAttribute('content')
-    meta?.setAttribute('content', firmDescription(firm))
-    // Keeps the canonical correct after in-app navigation; the served HTML
-    // already carries it (see the note above usePageMeta).
-    const canonical = document.querySelector('link[rel="canonical"]')
-    const prevCanonical = canonical?.getAttribute('href')
-    canonical?.setAttribute('href', `${SITE_URL}/firm/${firm.crd}`)
-    return () => {
-      document.title = DEFAULT_TITLE
-      if (prev != null) meta?.setAttribute('content', prev)
-      if (prevCanonical != null) canonical?.setAttribute('href', prevCanonical)
-    }
-  }, [firm])
+function useFirmPageMeta(firm) {
+  const name = firm ? firm.business_name || firm.legal_name : null
+  usePageMeta({
+    title: firm ? `${name} — Form ADV profile · Open Disclosure` : FIRM_NOT_FOUND_TITLE,
+    description: firm ? firmDescription(firm) : NOT_FOUND_DESCRIPTION,
+    path: firm ? `firm/${firm.crd}` : null,
+    notFound: !firm,
+  })
 }
 
 // "How does this compare?" — live percentile ranks vs same-segment,
@@ -561,7 +549,7 @@ function CompareStrip({ firm, allFirms }) {
           (firm.disciplinary_flag_count ?? 0) > medianDisclosures ? 'compare-worse' : ''
         }`}
       >
-        Disclosures <strong>{fmtCount(firm.disciplinary_flag_count ?? 0)}</strong> vs median{' '}
+        Item 11 yes answers <strong>{fmtCount(firm.disciplinary_flag_count ?? 0)}</strong> vs median{' '}
         {medianDisclosures}
       </span>
     </div>
@@ -589,14 +577,15 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
   const docs = useFirmDocs(crd)
   const overrides = useWebsiteOverrides()
   const fundTypes = useFundTypes()
-  usePageMeta(firm)
+  useFirmPageMeta(firm)
   const phone = usePhone()
 
   if (!firm) {
     return (
       <section className="firm-detail">
         <BackLink />
-        <div className="state">No firm with CRD {crd} in this snapshot.</div>
+        <h1>Firm not found</h1>
+        <div className="state">No firm with CRD {crd} in this snapshot. It may have withdrawn its registration.</div>
       </section>
     )
   }
@@ -643,9 +632,9 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
         <div className="value">{firm.accounts_total?.toLocaleString() ?? 'Not reported'}</div>
       </div>
       <div className="tile">
-        <div className="label">Disciplinary disclosures</div>
+        <div className="label">Item 11 yes answers</div>
         <div className="value">{fmtCount(firm.disciplinary_flag_count ?? 0)}</div>
-        <div className="sub">Form ADV Item 11 — see IAPD for the underlying records</div>
+        <div className="sub">Affirmative answers on Form ADV — not a count of events</div>
       </div>
     </div>
   )

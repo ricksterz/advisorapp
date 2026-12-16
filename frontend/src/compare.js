@@ -155,7 +155,7 @@ export function compareRows(firms, ctx) {
       return funds?.length ? fmtCount(funds.length) : '—'
     }),
 
-    row('Record', 'Disciplinary disclosures', (f) => fmtCount(f.disciplinary_flag_count ?? 0)),
+    row('Record', 'Item 11 yes answers', (f) => fmtCount(f.disciplinary_flag_count ?? 0)),
     row('Record', 'Financial-industry affiliations', (f) => fmtCount(f.affil_count ?? 0)),
   ]
 }
@@ -249,7 +249,7 @@ export function meaningfulDifferences(firms) {
   }
   const d = firms.map((f) => f.disciplinary_flag_count ?? 0)
   if (Math.max(...d) !== Math.min(...d)) {
-    out.push({ id: 'record', text: `Item 11 disclosures range from ${Math.min(...d)} to ${Math.max(...d)}. Item 11 covers affiliates and settled matters; read the records before comparing counts.` })
+    out.push({ id: 'record', text: `Item 11 yes answers range from ${Math.min(...d)} to ${Math.max(...d)}. That count is affirmative answers, including affiliates and settled matters, not a count of events; read the records before comparing.` })
   }
   return out
 }

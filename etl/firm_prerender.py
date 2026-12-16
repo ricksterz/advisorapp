@@ -175,7 +175,7 @@ def description(firm: dict) -> str:
     if firm.get("employees_total") is not None:
         facts.append(f"{fmt_count(firm['employees_total'])} employees")
     disclosures = firm.get("disciplinary_flag_count") or 0
-    facts.append(f"{disclosures} disciplinary disclosure{'' if disclosures == 1 else 's'}")
+    facts.append(f"{disclosures} Item 11 yes answer{'' if disclosures == 1 else 's'}")
     return (
         f"{name} (CRD {firm['crd']}{where}): {', '.join(facts)}. Fees, client mix, "
         "staffing and growth from SEC Form ADV filings."
@@ -290,7 +290,11 @@ def body(firm: dict, extras: dict) -> str:
                 else None,
             ),
             _tile("Accounts", fmt_count(firm.get("accounts_total"))),
-            _tile("Disciplinary disclosures", fmt_count(firm.get("disciplinary_flag_count") or 0)),
+            _tile(
+                "Item 11 yes answers",
+                fmt_count(firm.get("disciplinary_flag_count") or 0),
+                "Affirmative answers on Form ADV — not a count of events",
+            ),
         ]
     )
 

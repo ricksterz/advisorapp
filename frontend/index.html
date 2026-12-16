@@ -45,7 +45,7 @@
         "@context": "https://schema.org",
         "@type": "Dataset",
         "name": "Open Disclosure — SEC-registered investment adviser dataset",
-        "description": "Structured data on every SEC-registered investment advisory firm, derived from public Form ADV Part 1A filings: regulatory assets under management (discretionary and non-discretionary), advisory headcount, client type mix, fee and compensation structure, financial-industry affiliations, and Item 11 disciplinary disclosure counts. Refreshed from the SEC's IAPD bulk compilation.",
+        "description": "Structured data on every SEC-registered investment advisory firm, derived from public Form ADV Part 1A filings: regulatory assets under management (discretionary and non-discretionary), advisory headcount, client type mix, fee and compensation structure, financial-industry affiliations, and counts of yes answers to Form ADV Item 11 (not a count of individual events). Refreshed from the SEC's IAPD bulk compilation.",
         "url": "https://open-disclosure.com/",
         "keywords": [
           "SEC Form ADV",
@@ -53,7 +53,7 @@
           "RIA",
           "regulatory assets under management",
           "IAPD",
-          "adviser disciplinary disclosures"
+          "Form ADV Item 11"
         ],
         "license": "https://www.sec.gov/privacy#dissemination",
         "isAccessibleForFree": true,
@@ -87,10 +87,20 @@
     </script>
     <script>
       // Apply the saved theme before first paint to avoid a flash (dark is default).
-      document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark'
+      // localStorage throws when storage is blocked; the page still renders.
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark'
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark'
+      }
     </script>
     <script type="module">
-      import { isAutomated, resolveInternal } from './src/analytics.js'
+      import { isAutomated, pageLocation, resolveInternal } from './src/analytics.js'
+      import { claimSharedFeeScenario } from './src/fees.js'
+
+      // Before either analytics tag: a shared fee link's ?c= / #c= is asset
+      // amounts and fee rates. Take it off the URL so page_view cannot send it.
+      claimSharedFeeScenario()
 
       // Always applied (even in dev) so ?internal= never lingers in the URL.
       const internal = resolveInternal()
@@ -132,6 +142,9 @@
         window.gtag('config', GA_ID, {
           allow_google_signals: false,
           allow_ad_personalization_signals: false,
+          // Defense in depth: never send the fee-scenario token or fragment,
+          // even if it is still on the URL when this runs.
+          page_location: pageLocation(window.location.href),
           ...(internal ? { traffic_type: 'internal' } : {}),
         })
       }

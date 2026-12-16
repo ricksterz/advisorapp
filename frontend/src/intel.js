@@ -224,7 +224,7 @@ export function observations(firm, ctx = {}) {
   out.push({
     id: 'record',
     tone: n > 0 ? 'review' : 'context',
-    title: n > 0 ? `${n} Item 11 disclosure${n === 1 ? '' : 's'}` : 'No Item 11 disclosures reported',
+    title: n > 0 ? `${n} Item 11 yes answer${n === 1 ? '' : 's'}` : 'No Item 11 yes answers reported',
     text:
       n > 0
         ? `Form ADV Item 11 covers the firm and every advisory affiliate, and includes settled, dismissed and pending matters.${events ? ` Of ${events.length} dated event${events.length === 1 ? '' : 's'} filed or updated since ${ctx.disclosures.coversFrom?.slice(0, 4) ?? 'the first archive'}, ${own} concern${own === 1 ? 's' : ''} the firm itself.` : ''} A disclosure is a reason to read the record, not a finding of wrongdoing.`
@@ -424,10 +424,10 @@ export function diligenceQuestions(firm, ctx = {}) {
         'record',
         own.length
           ? 'Please walk me through each disclosure event against the firm itself, what caused it, how it was resolved, and what you changed afterwards.'
-          : `You report ${n} Item 11 disclosure${n === 1 ? '' : 's'}. Do they concern the firm itself or affiliates, and what was done about each?`,
+          : `You report ${n} Item 11 yes answer${n === 1 ? '' : 's'}. Do they concern the firm itself or affiliates, and what was done about each?`,
         'Item 11 covers the firm and all its advisory affiliates and includes settled and dismissed matters. The explanation matters more than the count.',
         [
-          ev(`${n} Item 11 disclosure${n === 1 ? '' : 's'} reported.`, ITEMS.disclosures),
+          ev(`${n} Item 11 yes answer${n === 1 ? '' : 's'} reported.`, ITEMS.disclosures),
           ...recent.map((e) =>
             ev(
               `${e.date ?? 'Undated'} · ${KIND_LABELS[e.kind] ?? 'Event'}${e.by ? ` by ${e.by}` : ''}${e.what ? ` · ${e.what}` : ''}${e.status ? ` (${e.status.toLowerCase()})` : ''}`,

@@ -39,6 +39,8 @@ export default function BenchmarkPage({ allFirms, crd }) {
 
   usePageMeta({
     title: firm ? `Benchmark ${nameOf(firm)} against peers · Open Disclosure` : 'Benchmark my firm · Open Disclosure',
+    description:
+      "Benchmark an RIA's growth, staffing, productivity, client composition and business model against a peer group of SEC-registered advisers you define, from public Form ADV data.",
     path: 'benchmark',
   })
 

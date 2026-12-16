@@ -33,6 +33,8 @@ import {
   DrilldownServiceProviders,
 } from './components/PulseDrilldowns.jsx'
 import { BASE, benchmarkPath, comparePath, feesPath, firmPath, legalPath, navigate, pulsePath, useRoute, watchlistPath } from './router.js'
+import { HOME_DESCRIPTION, HOME_TITLE, NOT_FOUND_DESCRIPTION, NOT_FOUND_TITLE, usePageMeta } from './pageMeta.js'
+import { readTheme, writeTheme } from './theme.js'
 import { fmtCount } from './pulse.js'
 import { DEAL_FLAG_DEFS, useAllDealFlags } from './dealFlags.js'
 import { bioCount, useAdvisorBioCounts } from './advisorBios.js'
@@ -83,10 +85,10 @@ const SOURCES = [
 ]
 
 function useTheme() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark')
+  const [theme, setTheme] = useState(() => readTheme())
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem('theme', theme)
+    writeTheme(theme)
   }, [theme])
   return [theme, setTheme]
 }
@@ -96,7 +98,7 @@ function topScreenSummary(config) {
   const parts = [
     config.top.maxDisclosures === 0
       ? 'Clean record required'
-      : `≤ ${config.top.maxDisclosures} disclosure${config.top.maxDisclosures > 1 ? 's' : ''}`,
+      : `≤ ${config.top.maxDisclosures} Item 11 yes answer${config.top.maxDisclosures === 1 ? '' : 's'}`,
     `≥ ${compactUsd(config.top.minAum)} AUM`,
     `≥ ${config.top.minStaff} advisory professional${config.top.minStaff === 1 ? '' : 's'}`,
   ]
@@ -265,6 +267,22 @@ function RankCard({ title, sub, children }) {
   )
 }
 
+function NotFound() {
+  usePageMeta({ title: NOT_FOUND_TITLE, description: NOT_FOUND_DESCRIPTION, notFound: true })
+  return (
+    <section className="page-head">
+      <h1>Page not found</h1>
+      <p className="page-tagline">
+        This address isn’t a page on Open Disclosure. It may be mistyped, or the firm may no longer be in the
+        SEC’s registered-adviser snapshot.
+      </p>
+      <a className="back-link" href={BASE} onClick={(e) => navigate(e, BASE)}>
+        ← All firms
+      </a>
+    </section>
+  )
+}
+
 const PULSE_TITLES = {
   '': 'Industry Pulse',
   advisers: 'Adviser counts & growth — Industry Pulse',
@@ -278,19 +296,17 @@ const PULSE_TITLES = {
 
 export default function App() {
   const [theme, setTheme] = useTheme()
-  const { firmCrd, firmView, pulse, compare, legal, page, benchmarkCrd } = useRoute()
+  const { firmCrd, firmView, pulse, compare, legal, page, benchmarkCrd, notFound } = useRoute()
   const watchlist = useWatchlist()
   const watchCount = Object.keys(watchlist.firms).length
 
-  useEffect(() => {
-    // Firm pages manage their own title (usePageMeta); pulse routes here.
-    if (pulse == null) return undefined
-    const prev = document.title
-    document.title = `${PULSE_TITLES[pulse] ?? PULSE_TITLES['']} · Open Disclosure`
-    return () => {
-      document.title = prev
-    }
-  }, [pulse])
+  const pulseLabel = PULSE_TITLES[pulse] ?? PULSE_TITLES['']
+  usePageMeta({
+    title: `${pulseLabel} · Open Disclosure`,
+    description: `${pulseLabel}: industry-wide statistics for SEC-registered investment advisers, reconstructed from public Form ADV filings.`,
+    path: pulse ? `pulse/${pulse}` : 'pulse',
+    active: pulse != null,
+  })
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [query, setQuery] = useState('')
@@ -358,7 +374,14 @@ export default function App() {
 
   // Deal-structuring flags (etl/brochures.py) — a separate committed file,
   // since the brochure corpus that produces it can't be built in CI.
-  const onList = firmCrd == null && pulse == null && compare == null && !legal && page == null
+  const onHome = !notFound && firmCrd == null && pulse == null && compare == null && !legal && page == null
+  usePageMeta({
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    path: '',
+    active: onHome,
+  })
+  const onList = onHome
   const dealFlagsData = useAllDealFlags(onList)
 
   // Advisor bios (etl/advisor_bios.py) — same reasoning, same pattern. Only
@@ -625,6 +648,10 @@ export default function App() {
             <PulsePage firms={data?.firms} />
           )}
         </main>
+      ) : notFound ? (
+        <main className="shell">
+          <NotFound />
+        </main>
       ) : (
       <>
       <main className="shell">
@@ -709,9 +736,9 @@ export default function App() {
               sub="of firms charge them"
             />
             <StatTile
-              label="Disciplinary disclosures"
+              label="Item 11 yes answers"
               value={fmtCount(stats.flagged)}
-              sub="firms with > 3 flags"
+              sub="firms with more than 3"
             />
             <StatTile
               label="Outside the U.S."
@@ -824,8 +851,8 @@ export default function App() {
                   <strong>Standing score (0–100).</strong> Firms must first pass the active
                   eligibility screens:{' '}
                   {config.top.maxDisclosures === 0
-                    ? 'a clean Item 11 record (no disciplinary disclosures — the same hard compliance screen Forbes/SHOOK and CNBC’s FA 100 apply)'
-                    : `no more than ${config.top.maxDisclosures} Item 11 disciplinary disclosure${config.top.maxDisclosures > 1 ? 's' : ''}`}
+                    ? 'a clean Item 11 record (no Item 11 yes answers — the same hard compliance screen Forbes/SHOOK and CNBC’s FA 100 apply)'
+                    : `no more than ${config.top.maxDisclosures} Item 11 yes answer${config.top.maxDisclosures === 1 ? '' : 's'}`}
                   , at least {compactUsd(config.top.minAum)} in regulatory AUM, and at least{' '}
                   {config.top.minStaff} advisory professional{config.top.minStaff === 1 ? '' : 's'}.
                   Eligible firms are then scored on the active weights:{' '}
@@ -845,7 +872,7 @@ export default function App() {
                 <p>
                   <strong>Disclosure outliers.</strong> Firms whose disciplinary record stands out
                   against their peers, not simply firms with a long one. The largest firms report
-                  the most Item 11 disclosures because the question covers the firm <em>and every
+                  the most Item 11 yes answers because the question covers the firm <em>and every
                   advisory affiliate</em>: 63% of $100B+ firms report one, against 8% under $1B.
                   So each firm is judged against comparable firms, on a sliding scale:{' '}
                   {config.risk.points.advisorDisclosures > 0 && (
@@ -1105,7 +1132,9 @@ export default function App() {
                       Affiliations
                     </SortHeader>
                     <SortHeader id="flags" sortField={sortField} sortDir={sortDir} onSort={handleSort} className="num">
-                      Disclosures
+                      <span title="Item 11 yes answers — affirmative answers on Form ADV, not a count of events">
+                        Item 11
+                      </span>
                     </SortHeader>
                     {dealFlagsData !== null && (
                       <SortHeader id="deal" sortField={sortField} sortDir={sortDir} onSort={handleSort}>
@@ -1149,7 +1178,7 @@ export default function App() {
                       <td className="num">{f.affil_count || <span className="flag-none">0</span>}</td>
                       <td className="num">
                         {f.disciplinary_flag_count > 0 ? (
-                          <span className="flag-badge" title="Item 11 disciplinary disclosures">
+                          <span className="flag-badge" title="Item 11 yes answers — not a count of events">
                             ⚑ {f.disciplinary_flag_count}
                           </span>
                         ) : (
@@ -1232,13 +1261,13 @@ export default function App() {
                 <div>
                   <dt>Disclosures ≠ misconduct</dt>
                   <dd>
-                    “Disclosures” counts affirmative answers to Form ADV Item 11, which covers
+                    “Item 11 yes answers” counts affirmative answers to Form ADV Item 11, which covers
                     criminal, regulatory, and civil-judicial events — including matters that were
-                    settled, dismissed, or involve affiliates rather than the firm itself. Dated
-                    events on firm pages come from the disclosure pages firms filed or updated in
-                    the period stated there, and an individual’s disclosure badge shows only that a
-                    category is on file. A disclosure is a reason to read the underlying record,
-                    not a finding of wrongdoing.
+                    settled, dismissed, or involve affiliates rather than the firm itself. It is not
+                    a count of dated events. Dated events on firm pages come from the disclosure
+                    pages firms filed or updated in the period stated there, and an individual’s
+                    disclosure badge shows only that a category is on file. A yes answer is a reason
+                    to read the underlying record, not a finding of wrongdoing.
                   </dd>
                 </div>
                 <div>

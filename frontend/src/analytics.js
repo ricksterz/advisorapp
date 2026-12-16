@@ -7,6 +7,10 @@ import { useEffect } from 'react'
 // Privacy rule: send what was done, never what someone typed or owns. No
 // notes, no questionnaire answers, no portfolio amounts or fee inputs, no
 // search text. Firm CRD numbers are public identifiers and are fine.
+// Fee-calculator scenarios travel in ?c= on a shared link only. The page
+// removes that parameter before this tag loads (fees.js claimSharedFeeScenario)
+// and pageLocation() below drops it again, plus any fragment, so a page_view
+// cannot carry asset amounts or fee schedules.
 //
 // gtag only exists in production builds (index.html loads it behind
 // import.meta.env.PROD), so local dev and tests send nothing.
@@ -92,6 +96,22 @@ export function internalParam(search) {
   if (v === '1' || v === 'true') return true
   if (v === '0' || v === 'false') return false
   return null
+}
+
+/**
+ * URL safe to send as GA page_location: no fee-scenario token, no fragment.
+ * Fragments are where a shared scenario can also sit (#c=), and the query
+ * token is what automatic page_view would otherwise record.
+ */
+export function pageLocation(href) {
+  try {
+    const url = new URL(href)
+    url.searchParams.delete('c')
+    url.hash = ''
+    return url.toString()
+  } catch {
+    return href
+  }
 }
 
 /** The URL with the internal parameter removed, others kept in order. */

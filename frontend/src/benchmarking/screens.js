@@ -23,7 +23,7 @@ export const TOP_SCREENS = [
   },
   {
     id: 'maxDisclosures',
-    label: 'Maximum disciplinary disclosures',
+    label: 'Maximum Item 11 yes answers',
     unit: 'count',
     defaultParam: 0,
     predicate: (f, v) => (f.disciplinary_flag_count ?? 0) <= v,
@@ -127,7 +127,7 @@ export const RISK_SIGNALS = [
       if (share < params.sizeCut) return null
       return {
         points: slidingPoints(points, share, params.sizeCut),
-        label: `${n} Item 11 disclosures, top ${Math.max(1, Math.round((1 - share) * 100))}% for its size`,
+        label: `${n} Item 11 yes answer${n === 1 ? '' : 's'}, top ${Math.max(1, Math.round((1 - share) * 100))}% for its size`,
       }
     },
   },
@@ -142,14 +142,14 @@ export const RISK_SIGNALS = [
   },
   {
     id: 'disclosures',
-    label: 'Item 11 disclosures, raw count (points per disclosure)',
+    label: 'Item 11 yes answers, raw count (points per yes answer)',
     defaultPoints: 0,
     evaluate(f, points, params) {
       const n = f.disciplinary_flag_count ?? 0
       if (n <= 0) return null
       return {
         points: Math.min(n, params.disclosureCap) * points,
-        label: `${n} disclosure${n > 1 ? 's' : ''}`,
+        label: `${n} Item 11 yes answer${n === 1 ? '' : 's'}`,
       }
     },
   },

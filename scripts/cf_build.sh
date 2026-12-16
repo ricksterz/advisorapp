@@ -74,3 +74,9 @@ cd frontend && npm ci && npm run build && cd ..
 # build image's stock python3 (stdlib only -- no pip install needed), and
 # fails the build if dist would exceed the Free plan's 20,000-file cap.
 python3 -m etl.gen_static_pages --data "$OUT" --site https://open-disclosure.com --out frontend/dist
+
+# Vite copied the committed frontend/public/sitemap.xml, a stale snapshot.
+# pages.yml regenerates it for GitHub Pages; do the same here from the
+# firms.json this build just fetched, or the live site lists delisted firms
+# and omits current ones. robots.txt is rewritten alongside it.
+python3 -m etl.gen_sitemap --data "$OUT" --site https://open-disclosure.com --out frontend/dist

@@ -1,5 +1,4 @@
-import { useEffect } from 'react'
-
+import { usePageMeta } from '../pageMeta.js'
 import { BASE, navigate } from '../router.js'
 
 // The site's full disclaimer and terms of use. Every page's footer links here,
@@ -24,13 +23,12 @@ function Section({ id, n, title, children }) {
 }
 
 export default function LegalPage() {
-  useEffect(() => {
-    const previous = document.title
-    document.title = 'Disclaimer and terms of use · Open Disclosure'
-    return () => {
-      document.title = previous
-    }
-  }, [])
+  usePageMeta({
+    title: 'Disclaimer and terms of use · Open Disclosure',
+    description:
+      'Disclaimer and terms of use for Open Disclosure: information provided for informational purposes only, derived from public U.S. government records, without warranty. Not investment advice or a consumer report; a disclosure is not a finding of wrongdoing. Privacy: no accounts, notes stay in your browser, aggregate usage analytics only.',
+    path: 'legal',
+  })
 
   return (
     <article className="legal-page">
