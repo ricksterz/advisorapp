@@ -54,7 +54,7 @@ export const PRESETS = [
     id: 'cleanRecord',
     label: 'Clean-record only',
     description:
-      'Zero tolerance: scale ignored entirely, standing driven by productivity and fee alignment, and the outlier list counts raw Item 11 disclosures, so a single one lists a firm.',
+      'Zero tolerance: scale ignored entirely, standing driven by productivity and fee alignment, and the outlier list counts raw Item 11 yes answers, so a single one lists a firm.',
     config: {
       weights: { scale: 0, productivity: 0.5, feeAlignment: 0.5, disciplinaryRecord: 0, hnwFocus: 0 },
       top: { minAum: 1e8, minStaff: 3, maxDisclosures: 0 },

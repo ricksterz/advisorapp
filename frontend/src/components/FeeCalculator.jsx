@@ -5,15 +5,19 @@ import { downloadCsv } from '../csv.js'
 import {
   ASSET_PRESETS,
   compareScenarios,
+  clearSharedFeeScenario,
   decodeState,
   effectiveRate,
   encodeState,
   EXAMPLE_FLAT,
+  FEE_STORAGE_KEY,
   MAX_YEARS,
   normalizeTiers,
   parseMoney,
+  peekSharedFeeScenario,
   sanitizeState,
   scheduleFee,
+  stripFeeToken,
 } from '../fees.js'
 import { fmtCompactUsd } from '../pulse.js'
 import { firmPath, navigate } from '../router.js'
@@ -25,9 +29,28 @@ const SITE_URL = 'https://open-disclosure.com'
 const usd = (v) => `$${Math.round(v).toLocaleString()}`
 const rate = (v) => `${v.toFixed(2)}%`
 
+function readStoredFee() {
+  try {
+    return decodeState(sessionStorage.getItem(FEE_STORAGE_KEY))
+  } catch {
+    return null
+  }
+}
+
 function initialState() {
-  const params = new URLSearchParams(window.location.search)
-  return decodeState(params.get('c')) ?? sanitizeState(null)
+  // A shared link's token is lifted off the URL before analytics loads.
+  // Peek, don't consume: the initializer can run twice before the effect.
+  const claimed = peekSharedFeeScenario() || (typeof window !== 'undefined' ? window.__odFeeScenario : null)
+  if (claimed) return decodeState(claimed) ?? sanitizeState(null)
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search)
+    const fromQuery = params.get('c')
+    if (fromQuery) return decodeState(fromQuery) ?? sanitizeState(null)
+    const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('c')
+    if (fromHash) return decodeState(fromHash) ?? sanitizeState(null)
+  }
+  // Refresh keeps the scenario without putting amounts back in the URL.
+  return readStoredFee() ?? sanitizeState(null)
 }
 
 function MoneyInput({ value, onChange, label, id, allowEmpty = false, placeholder }) {
@@ -230,16 +253,47 @@ export default function FeeCalculator({ allFirms }) {
 
   const encoded = useMemo(() => encodeState(state), [state])
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    params.set('c', encoded)
-    window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
+    // Persist for refresh, but never write the scenario into the URL.
+    // Analytics records the address bar; the copy button builds ?c= itself.
+    try {
+      sessionStorage.setItem(FEE_STORAGE_KEY, encoded)
+    } catch {
+      // Storage blocked: this visit still works, a refresh starts fresh.
+    }
+    clearSharedFeeScenario()
+    if (typeof window !== 'undefined') {
+      window.__odFeeScenario = null
+      // fromLink already captured this for the visit. A later mount must not
+      // treat a fresh calculator as a shared link.
+      window.__odFeeFromLink = false
+    }
+    try {
+      const next = stripFeeToken(window.location.href)
+      const current = window.location.pathname + window.location.search + window.location.hash
+      if (next !== current) window.history.replaceState(window.history.state, '', next)
+    } catch {
+      // History unavailable.
+    }
+    return () => {
+      try {
+        const path = window.location.pathname.replace(/\/+$/, '')
+        if (!path.endsWith('/fees')) sessionStorage.removeItem(FEE_STORAGE_KEY)
+      } catch {
+        // Storage blocked.
+      }
+    }
   }, [encoded])
 
   const result = useMemo(() => compareScenarios(a, scenarios), [a, scenarios])
 
   // One event per visit, on the first change; amounts and rates are never
   // sent. A scenario restored from a shared link is counted separately.
-  const [fromLink] = useState(() => new URLSearchParams(window.location.search).has('c'))
+  const [fromLink] = useState(() => {
+    if (typeof window === 'undefined') return false
+    if (window.__odFeeFromLink) return true
+    if (new URLSearchParams(window.location.search).has('c')) return true
+    return new URLSearchParams(window.location.hash.replace(/^#/, '')).has('c')
+  })
   useTrackView('open_shared_fee_scenario', {}, fromLink)
   const used = useRef(false)
   const initial = useRef(encoded)

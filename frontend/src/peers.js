@@ -99,7 +99,7 @@ export const PEER_METRICS = [
   { id: 'affiliations', label: 'Financial-industry affiliations', kind: 'count', higher: 'neutral', value: (f) => f.affil_count ?? null },
   {
     id: 'disclosures',
-    label: 'Item 11 disclosures',
+    label: 'Item 11 yes answers',
     kind: 'count',
     higher: 'more-to-review',
     value: (f) => f.disciplinary_flag_count ?? null,
@@ -146,7 +146,7 @@ export const PREVALENCE = [
   { id: 'fee_commissions', label: 'Commissions', test: (f) => f.fee_commissions === true },
   { id: 'broker_dealer', label: 'Broker-dealer ties', test: hasBrokerDealerTies },
   { id: 'affiliated', label: 'Any financial-industry affiliation', test: (f) => (f.affil_count ?? 0) > 0 },
-  { id: 'disclosure', label: 'Any Item 11 disclosure', test: (f) => (f.disciplinary_flag_count ?? 0) > 0 },
+  { id: 'disclosure', label: 'Any Item 11 yes answer', test: (f) => (f.disciplinary_flag_count ?? 0) > 0 },
 ]
 
 /** [{ id, label, firm: boolean, share: 0-1 }] among peers. */

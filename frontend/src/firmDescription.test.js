@@ -17,7 +17,7 @@ describe('firmDescription', () => {
     }
     expect(firmDescription(firm)).toBe(
       'PATHSTONE (CRD 151736, NJ): wealth manager with $110B in regulatory AUM, 704 employees, ' +
-        '1 disciplinary disclosure. Fees, client mix, staffing and growth from SEC Form ADV filings.',
+        '1 Item 11 yes answer. Fees, client mix, staffing and growth from SEC Form ADV filings.',
     )
   })
 })

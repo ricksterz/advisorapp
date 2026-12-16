@@ -43,7 +43,7 @@ export const FACTORS = [
   {
     id: 'disciplinaryRecord',
     label: 'Disciplinary record',
-    description: 'Graded down per Item 11 disclosure (only varies when the eligibility screen admits flagged firms)',
+    description: 'Graded down per Item 11 yes answer (only varies when the eligibility screen admits flagged firms)',
     normalize: 'ratio',
     direction: 1,
     defaultWeight: 0,

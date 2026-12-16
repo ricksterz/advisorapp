@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  claimSharedFeeScenario,
   compareScenarios,
   decodeState,
   effectiveRate,
@@ -10,6 +11,7 @@ import {
   project,
   sanitizeState,
   scheduleFee,
+  stripFeeToken,
 } from './fees.js'
 
 const tiered = EXAMPLE_TIERED.schedule
@@ -79,6 +81,58 @@ describe('shareable state', () => {
     expect(s.assumptions.years).toBe(50)
     expect(s.scenarios[0].schedule.tiers[0].rate).toBe(10)
     expect(s.scenarios[0].label).toBe('Schedule A')
+  })
+})
+
+function fakeWindow(href) {
+  const url = new URL(href)
+  const win = {
+    location: {
+      get href() {
+        return url.href
+      },
+      get pathname() {
+        return url.pathname
+      },
+      get search() {
+        return url.search
+      },
+      get hash() {
+        return url.hash
+      },
+    },
+    history: {
+      state: { s: 1 },
+      replaceState(_state, _title, next) {
+        const n = new URL(next, url)
+        url.pathname = n.pathname
+        url.search = n.search
+        url.hash = n.hash
+      },
+    },
+  }
+  return win
+}
+
+describe('fee scenario URL', () => {
+  it('removes only the scenario token', () => {
+    expect(stripFeeToken('https://open-disclosure.com/fees?firm=1&c=abc#section')).toBe('/fees?firm=1#section')
+    expect(stripFeeToken('https://open-disclosure.com/fees#c=abc')).toBe('/fees')
+    expect(stripFeeToken('https://open-disclosure.com/#/firm/12')).toBe('/#/firm/12')
+  })
+
+  it('claims a shared link and takes it off the address bar', () => {
+    const win = fakeWindow('https://open-disclosure.com/fees?c=abc&firm=9')
+    expect(claimSharedFeeScenario(win)).toBe('abc')
+    expect(win.__odFeeScenario).toBe('abc')
+    expect(win.__odFeeFromLink).toBe(true)
+    expect(win.location.pathname + win.location.search + win.location.hash).toBe('/fees?firm=9')
+    expect(claimSharedFeeScenario(fakeWindow('https://open-disclosure.com/fees#c=fromhash'))).toBe('fromhash')
+  })
+
+  it('does not throw when the location cannot be read', () => {
+    expect(claimSharedFeeScenario({ location: null, history: {} })).toBeNull()
+    expect(claimSharedFeeScenario(undefined)).toBeNull()
   })
 })
 
