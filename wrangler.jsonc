@@ -7,16 +7,18 @@
 // it retries the fetch against a freshness check, because this build and
 // pages.yml's deploy both trigger on the same push with no ordering between
 // them (see that script's docstring for the real staleness this caused).
+// A scheduled Pages run does not push to main, so it does not start this
+// build. worker/index.js serves /firms.json from Pages between builds.
 {
   "name": "advisorapp",
   "compatibility_date": "2026-07-01",
-  // Only /assets/* reaches this Worker (run_worker_first), so a missing
-  // bundle is a 404 instead of the SPA shell cached for a year. See the
-  // file's header for the deploy-rollout failure it prevents.
+  // /assets/* reaches this Worker (run_worker_first) so a missing bundle is
+  // a 404 instead of the SPA shell cached for a year. /firms.json does too,
+  // so the monthly Pages refresh is what production serves. See worker/index.js.
   "main": "worker/index.js",
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/assets/*"],
+    "run_worker_first": ["/assets/*", "/firms.json"],
     "directory": "./frontend/dist",
     // Serves firm/105958.html at /firm/105958 — no trailing slash, matching
     // the URLs in sitemap.xml and the canonical tags. This is the current

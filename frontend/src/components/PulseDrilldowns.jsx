@@ -1,6 +1,6 @@
 import { firmPath, navigate, pulsePath } from '../router.js'
 import { MethodologyFootnote, PulseDisclaimer, TrendLine } from './PulsePage.jsx'
-import { concentrationSeries, deltaView, fmtCompactUsd, fmtCount, fmtPct, fmtQuarter, usePulseStats } from '../pulse.js'
+import { concentrationSeries, deltaView, fmtCompactUsd, fmtCount, fmtPct, fmtQuarter, PULSE_META, usePulseStats } from '../pulse.js'
 import { usePrivateFundStats } from '../privateFunds.js'
 import { useServiceProviders } from '../serviceProviders.js'
 import { useIndividualDisclosureStats } from '../individualDisclosures.js'
@@ -545,7 +545,7 @@ export function DrilldownDisclosures() {
       </div>
 
       <div className="detail-card">
-        <h2>Firms with a disclosure event, by quarter</h2>
+        <h2>{PULSE_META.pct_disclosure.label}, by quarter</h2>
         <table className="pulse-table">
           <thead>
             <tr><th>Quarter</th><th className="num">Share of firms</th><th className="num">Firms</th></tr>

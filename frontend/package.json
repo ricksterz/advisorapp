@@ -7,7 +7,7 @@
     "predev": "node scripts/shard-data.mjs",
     "dev": "vite",
     "prebuild": "node scripts/shard-data.mjs",
-    "build": "vite build",
+    "build": "vite build && node scripts/unpublish-source-datasets.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },

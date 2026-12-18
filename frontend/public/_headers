@@ -4,11 +4,13 @@
 # "public, max-age=0, must-revalidate", which is correct but pays a
 # revalidation round-trip on assets that can never go stale.
 #
-# Only two paths are overridden on purpose. Everything else — firms.json,
-# deal_flags.json and the other data exports, robots.txt, sitemap.xml — is
-# replaced in place by a data refresh without its filename changing, so the
-# revalidate-always default is exactly what those need. Listing them here
-# would mean editing this file every time a new export is added.
+# Only two paths are overridden on purpose. Everything else that is still
+# deployed — firms.json, firm_growth.json, the aggregate JSON files,
+# robots.txt, sitemap.xml — is replaced in place without its filename
+# changing, so the revalidate-always default is what those need. The full
+# per-firm files the build shards (deal_flags.json, firm_owners.json, and
+# the others) are removed from dist and are not served. Listing the served
+# files here would mean editing this file every time a new export is added.
 
 # Vite fingerprints these, so the filename changes whenever the bytes do and
 # a cached copy can never be wrong. This is the actual win: on the live site
@@ -41,9 +43,11 @@
 #     etl/gen_static_pages.py fails the build if they drift.
 #   style-src 'unsafe-inline': React style attributes (meters, bars).
 #   img-src: favicon proxies (Google redirects to *.gstatic.com) and analytics.
-#   connect-src: SEC IAPD document lookups and the analytics endpoints.
+#   connect-src: the IAPD firm API (brochure inventory and the Form CRS
+#     flag) and the analytics endpoints. Form CRS and Form ADV PDFs are
+#     ordinary links, not fetches.
 /*
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-E4OXB5h+lYwfyQAUCRqkkc1YFmPZgNKIGFOJSByvSkM=' 'sha256-NJnCleCJVdzLqOo7U+8ei0F5wmN04HLH/IuWGptKpTU=' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://icons.duckduckgo.com https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://api.adviserinfo.sec.gov https://reports.adviserinfo.sec.gov https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-E4OXB5h+lYwfyQAUCRqkkc1YFmPZgNKIGFOJSByvSkM=' 'sha256-NJnCleCJVdzLqOo7U+8ei0F5wmN04HLH/IuWGptKpTU=' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://icons.duckduckgo.com https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://api.adviserinfo.sec.gov https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
