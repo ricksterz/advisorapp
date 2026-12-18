@@ -5,7 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Monthly data refresh (only picks up new data when ADV_COMPILATION_URL is set)
+    # Monthly firm-list refresh. The latest IA_FIRM_SEC_Feed is resolved in
+    # the build; ADV_COMPILATION_URL is an optional pin, not a requirement.
     - cron: "0 6 5 * *"
 
 permissions:
@@ -114,3 +115,21 @@ jobs:
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o /dev/null "$PAGE_URL"
+
+      # A scheduled run does not push to main (main is pull-request only, and
+      # a GITHUB_TOKEN push would not be allowed). Cloudflare's build runs on
+      # pushes, so it would otherwise keep the previous firm list. The worker
+      # serves /firms.json from this Pages deploy, which covers the app data
+      # without a secret. Prerendered HTML and sitemap.xml on Cloudflare still
+      # update only on a push, unless a Workers Builds deploy hook is set.
+      - name: Rebuild Cloudflare production
+        if: github.event_name != 'push'
+        env:
+          CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "${CLOUDFLARE_DEPLOY_HOOK}" ]; then
+            echo "::notice::CLOUDFLARE_DEPLOY_HOOK is unset. open-disclosure.com serves firms.json from this Pages deploy, so the firm list updates without a rebuild. Prerendered pages and sitemap.xml on Cloudflare update on the next push to main. Set CLOUDFLARE_DEPLOY_HOOK to a Workers Builds deploy hook URL to rebuild those on this run."
+            exit 0
+          fi
+          curl -fsS -X POST -o /dev/null --retry 3 --retry-delay 5 "$CLOUDFLARE_DEPLOY_HOOK"
+          echo "Triggered a Cloudflare production rebuild."

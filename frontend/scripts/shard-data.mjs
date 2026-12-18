@@ -14,7 +14,10 @@
 //
 // Runs before `vite dev` and `vite build` (package.json pre-scripts), from
 // the committed source files, so nothing generated here is committed and the
-// Cloudflare and GitHub Pages builds need no extra step.
+// Cloudflare and GitHub Pages builds need no extra step. The source files
+// stay in public/ for this script and for prerender. The build then drops
+// the ones the app never fetches (see scripts/unpublish-source-datasets.mjs);
+// firm_growth.json stays, because the leaderboard loads it whole.
 //
 // SHARD_COUNT must match src/shards.js. 32 keeps the deploy well inside
 // Cloudflare's 20,000-file limit (17K pre-rendered firm pages already) while
@@ -35,7 +38,7 @@ const OUT = join(PUBLIC, 'shards')
 
 // Datasets keyed by CRD under `firms`. form_13f also has `filers`, which a
 // firm entry points into; each shard keeps only the filers its firms use.
-const DATASETS = [
+export const DATASETS = [
   'firm_owners',
   'ownership_changes',
   'firm_private_funds',
