@@ -116,7 +116,7 @@ export const PULSE_META = {
     methodology: 'Median of Form ADV Item 5.F regulatory AUM across the quarter snapshot.',
   },
   pct_disclosure: {
-    label: 'Firms with a disclosure event',
+    label: 'Item 11 yes answers',
     definition: 'Share of firms answering yes to any Form ADV Item 11 question.',
     methodology:
       'Item 11 covers criminal, regulatory, and civil-judicial events, including matters that were settled, dismissed, or involve affiliates. A disclosure is a reason to read the record, not a finding of wrongdoing.',

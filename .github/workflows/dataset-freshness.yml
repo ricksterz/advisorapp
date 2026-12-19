@@ -1,0 +1,63 @@
+# Side datasets (brochure flags, ownership, 13F, and the rest) are refreshed
+# only by scripts/refresh_deal_flags.sh. This does not refresh them and does
+# not commit data. It compares the committed files with the firm list GitHub
+# Pages is serving and fails when one is past the allowance in
+# etl/dataset_freshness.py. Quarterly and January sources are not judged on
+# the same 45-day clock as the workstation outputs.
+name: Dataset freshness
+
+on:
+  schedule:
+    # Monday, and the day after the monthly firm-list refresh on the 5th.
+    - cron: "0 8 * * 1"
+    - cron: "0 8 6 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Compare side datasets with the published firm list
+        id: freshness
+        run: python -m etl.dataset_freshness --markdown freshness.md
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          if [ -f freshness.md ]; then
+            cat freshness.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Open or update an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Side datasets are behind the published firm list"
+          num=$(gh issue list --state open --limit 1 --search "in:title ${title}" --json number --jq '.[0].number')
+          if [ -z "$num" ] || [ "$num" = "null" ]; then
+            gh issue create --title "$title" --body-file freshness.md
+          else
+            gh issue edit "$num" --body-file freshness.md
+          fi
+
+      - name: Close the issue once datasets are current
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Side datasets are behind the published firm list"
+          num=$(gh issue list --state open --limit 1 --search "in:title ${title}" --json number --jq '.[0].number')
+          if [ -n "$num" ] && [ "$num" != "null" ]; then
+            gh issue close "$num" --comment "Side datasets are within their allowances of the published firm list."
+          fi

@@ -17,6 +17,12 @@
 # until the fetched generated_at is recent, or give up after a bounded number
 # of attempts and use whatever was fetched -- still far better than falling
 # back to the 3-firm committed sample.
+#
+# A scheduled Pages run does not push to main, and main requires a pull
+# request, so this build does not run on the monthly refresh. Between
+# builds, worker/index.js serves /firms.json from the same Pages URL. This
+# script still bakes a copy: prerendered pages are built from it, and the
+# worker falls back to it when Pages is unreachable.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

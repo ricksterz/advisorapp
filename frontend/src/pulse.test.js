@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { deltaView, fmtCompactUsd, fmtCount, fmtPct, fmtQuarter, ordinal } from './pulse.js'
+import { PULSE_META, deltaView, fmtCompactUsd, fmtCount, fmtPct, fmtQuarter, ordinal } from './pulse.js'
+
+describe('PULSE_META', () => {
+  it('labels the Item 11 share the same way the rest of the site does', () => {
+    expect(PULSE_META.pct_disclosure.label).toBe('Item 11 yes answers')
+    expect(PULSE_META.pct_disclosure.definition).toMatch(/Item 11/)
+  })
+})
 
 describe('fmtQuarter', () => {
   it('renders quarter-end ISO dates as Q-labels', () => {

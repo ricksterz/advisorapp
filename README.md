@@ -1,45 +1,76 @@
 # Open Disclosure
 
-**Open Disclosure** benchmarks investment advisory firms by AUM, client mix,
-compensation structure, and affiliated deal-structuring arms — built entirely
-on public regulatory data (SEC Form ADV, IAPD/BrokerCheck, EDGAR, DOL 5500).
+**Open Disclosure** benchmarks SEC-registered investment advisers by AUM,
+client mix, compensation structure, and affiliated deal-structuring arms —
+built on public regulatory data (SEC Form ADV, IAPD, EDGAR).
+
+The site is **https://open-disclosure.com** (Cloudflare Workers static
+assets). **https://ricksterz.github.io/advisorapp/** is the GitHub Pages
+mirror. The deployed site has no backend: the React app filters JSON in the
+browser.
 
 See [CLAUDE.md](CLAUDE.md) for the project brief, data sources, schema, and build order.
 
-## Live demo (GitHub Pages)
+## How the firm list is published
 
-Every push to `main` deploys a static build of the app to
-**https://ricksterz.github.io/advisorapp/** via `.github/workflows/pages.yml`
-(first run requires Pages to be enabled; the workflow attempts to enable it
-automatically). The published site has no backend: the workflow runs the ETL,
-exports the firms table to `firms.json`, and the React app filters it
-client-side.
+`.github/workflows/pages.yml` runs on every push to `main`, on manual
+dispatch, and monthly on the 5th at 06:00 UTC. It resolves the latest SEC
+firm feed itself (`etl.fetch_latest`). A repository variable
+`ADV_COMPILATION_URL` can pin an exact compilation URL; when it is unset,
+the workflow finds the newest `IA_FIRM_SEC_Feed` and falls back to the
+sample fixture only if that fails.
 
-By default the site is built from the small sample fixture. To publish real
-data, set a repository variable `ADV_COMPILATION_URL` (Settings → Secrets and
-variables → Actions → Variables) pointing at an `IA_ADV_Base` compilation zip
-from https://adviserinfo.sec.gov/compilation — a monthly scheduled run keeps
-the snapshot fresh.
+The workflow exports `firms.json` and deploys the frontend to GitHub Pages.
+Cloudflare builds on pushes to `main` (`scripts/cf_build.sh`) and copies
+that file. A monthly run does not push to `main` — main only accepts pull
+requests — so it does not start a Cloudflare build. The production worker
+serves `/firms.json` from the Pages deploy, so the firm list on
+open-disclosure.com updates with the monthly refresh. Prerendered HTML and
+`sitemap.xml` on Cloudflare update on the next push. To rebuild those on
+the monthly run, set the Actions secret `CLOUDFLARE_DEPLOY_HOOK` to a
+Workers Builds deploy hook URL; the workflow POSTs it after a scheduled or
+manual Pages deploy. No other secret is required for the firm list itself.
+
+## Other datasets
+
+Brochure flags, ownership, private funds, disclosures, 13F, Form D, the
+January trajectory reports, and the rest are produced on a workstation by
+`scripts/refresh_deal_flags.sh` and committed. CI does not refresh them.
+`.github/workflows/dataset-freshness.yml` compares those files with the
+published firm list every Monday at 08:00 UTC and on the 6th (the day after
+the monthly firm-list refresh). It fails, and opens or updates one issue,
+when a dataset is past its allowance. Form 13F, Form D, and the January
+reports are judged on their own calendars so a quarter or year that is not
+out yet is not flagged. The check does not download or commit data.
 
 ## Layout
 
-- `etl/` — Python ingestion + normalization (Form ADV bulk data → DuckDB)
-- `backend/` — FastAPI API over the analytics database
+- `etl/` — Python ingestion (Form ADV bulk data and the workstation datasets)
 - `frontend/` — React (Vite) UI
+- `worker/` — Cloudflare Worker for hashed assets and the firm-list proxy
+- `backend/` — optional FastAPI layer over the same DuckDB file. The
+  deployed site does not use it.
 
 ## Quick start
 
 ```bash
+cd frontend && npm ci && npm run dev   # http://localhost:5173
+```
+
+The committed `frontend/public/firms.json` is a small sample. To build a
+full firm list locally:
+
+```bash
 pip install -r requirements.txt
+python -m etl.fetch_latest --dest data/raw/latest_adv.xml.gz
+python -m etl.ingest_adv --input data/raw/latest_adv.xml.gz --db data/advisor.duckdb
+python -m etl.export_json --db data/advisor.duckdb --out frontend/public/firms.json
+```
 
-# 1. Ingest a Form ADV compilation file (download from https://adviserinfo.sec.gov/compilation)
-python -m etl.ingest_adv --input data/raw/IA_ADV_Base_A_<date>.zip
+The optional API, unused by the deployed site:
 
-# 2. Run the API
+```bash
 uvicorn backend.app.main:app --reload   # http://localhost:8000/api/firms
-
-# 3. Run the UI
-cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
 ## Tests
