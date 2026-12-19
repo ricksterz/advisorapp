@@ -1,4 +1,3 @@
-import { CONTACT_EMAIL, contactHref } from '../contact.js'
 import { legalPath, navigate } from '../router.js'
 
 // On every page. The short form of the disclaimer page (LegalPage.jsx);
@@ -14,8 +13,6 @@ export default function SiteFooter({ snapshot, compact = false }) {
           <a href={legal} onClick={(e) => navigate(e, legal)}>
             Disclaimer, terms of use and privacy
           </a>
-          {' · '}
-          Feedback or corrections: <a href={contactHref()}>{CONTACT_EMAIL}</a>
         </p>
       </footer>
     )
@@ -46,8 +43,6 @@ export default function SiteFooter({ snapshot, compact = false }) {
         <a href={legal} onClick={(e) => navigate(e, legal)}>
           Disclaimer, terms of use and privacy
         </a>
-        {' · '}
-        Feedback or corrections: <a href={contactHref()}>{CONTACT_EMAIL}</a>
       </p>
     </footer>
   )
