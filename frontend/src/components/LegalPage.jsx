@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL, contactHref } from '../contact.js'
 import { usePageMeta } from '../pageMeta.js'
 import { BASE, navigate } from '../router.js'
 
@@ -5,7 +6,7 @@ import { BASE, navigate } from '../router.js'
 // and the short notices placed beside sensitive figures (disclosure flags,
 // outlier list, advisor search) summarize it. Keep LAST_UPDATED current when
 // the text changes. Mirrored for crawlers by etl/gen_static_pages.py.
-export const LAST_UPDATED = 'November 27, 2026'
+export const LAST_UPDATED = 'December 18, 2026'
 
 const IAPD = 'https://adviserinfo.sec.gov/'
 const BROKERCHECK = 'https://brokercheck.finra.org/'
@@ -227,6 +228,11 @@ export default function LegalPage() {
           stored.
         </p>
         <p>
+          A message sent to <a href={contactHref()}>{CONTACT_EMAIL}</a>, together with the sender’s
+          email address, is used only to read and reply to it. It is not added to any mailing list,
+          shared or sold.
+        </p>
+        <p>
           To improve the Site, Open Disclosure uses Google Analytics and Cloudflare Web Analytics
           to measure usage in aggregate, such as pages viewed and features used. This information is
           not used for advertising and is not sold. Google Analytics uses cookies; users may block
@@ -244,8 +250,9 @@ export default function LegalPage() {
           record is inaccurate should seek correction at the source: firms by amending Form ADV, and
           individuals through their firm or through FINRA’s dispute process for BrokerCheck
           information. Corrections will be reflected on the Site following the next data refresh.
-          Errors in the Site’s processing or presentation of the data may be reported through the
-          project’s public repository on GitHub.
+          Errors in the Site’s processing or presentation of the data may be reported by email to{' '}
+          <a href={contactHref('Correction')}>{CONTACT_EMAIL}</a> or through the project’s public
+          repository on GitHub. Feedback and suggestions are welcome at the same address.
         </p>
       </Section>
 
