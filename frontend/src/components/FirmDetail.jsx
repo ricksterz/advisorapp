@@ -17,6 +17,7 @@ import { useForm13f } from '../form13f.js'
 import { leverageHeadline, leverageProfile } from '../leverage.js'
 import { peerCohort } from '../peers.js'
 import { aumShare, firmSegment, firmTags, SEGMENT_BY_ID, useFundTypes } from '../segments.js'
+import { contactHref } from '../contact.js'
 import AdvisorsCard from './AdvisorsCard.jsx'
 import { usePhone } from './usePhone.js'
 import DisclosuresCard from './DisclosuresCard.jsx'
@@ -853,6 +854,10 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
         ·{' '}
         <a href={BASE} onClick={(e) => navigate(e, BASE)}>
           Methodology and sources
+        </a>{' '}
+        ·{' '}
+        <a href={contactHref(`Correction: ${firm.business_name || firm.legal_name} (CRD ${firm.crd})`)}>
+          Report an error on this page
         </a>
       </p>
     </section>
