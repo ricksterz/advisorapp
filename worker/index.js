@@ -23,16 +23,41 @@ const FIRMS_REVALIDATE = 'public, max-age=0, must-revalidate'
 export const PAGES_FIRMS_URL = 'https://ricksterz.github.io/advisorapp/firms.json'
 export const FIRMS_PATH = '/firms.json'
 
+// frontend/public/_headers applies these to static assets. Responses this
+// Worker constructs (and asset responses it rewrites) do not inherit that
+// file, so the same set is restated here. Keep the values identical to the
+// /* block in _headers; frontend/src/assetWorker.test.js fails on drift.
+export const SECURITY_HEADERS = {
+  'Content-Security-Policy-Report-Only':
+    "default-src 'self'; script-src 'self' 'sha256-E4OXB5h+lYwfyQAUCRqkkc1YFmPZgNKIGFOJSByvSkM=' 'sha256-NJnCleCJVdzLqOo7U+8ei0F5wmN04HLH/IuWGptKpTU=' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://icons.duckduckgo.com https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://api.adviserinfo.sec.gov https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY',
+}
+
 export function isSpaFallback(pathname, response) {
   if (!pathname.startsWith('/assets/')) return false
   return (response.headers.get('content-type') || '').includes('text/html')
 }
 
+function applySecurityHeaders(headers) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value)
+  }
+}
+
+function withSecurityHeaders(response) {
+  const out = new Response(response.body, response)
+  applySecurityHeaders(out.headers)
+  return out
+}
+
 function firmsHeaders(cacheControl) {
   return {
+    ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': cacheControl,
-    'X-Content-Type-Options': 'nosniff',
   }
 }
 
@@ -48,7 +73,7 @@ async function serveFirmsJson(request, env, ctx, fetchImpl) {
   const cache = typeof caches === 'undefined' ? null : caches.default
   if (cache) {
     const hit = await cache.match(request)
-    if (hit) return hit
+    if (hit) return withSecurityHeaders(hit)
   }
   try {
     const fresh = await publishedFirms(fetchImpl)
@@ -61,10 +86,10 @@ async function serveFirmsJson(request, env, ctx, fetchImpl) {
     // Pages is down or blocked. The baked snapshot still answers.
   }
   const baked = await env.ASSETS.fetch(request)
-  if (!baked.ok) return baked
+  if (!baked.ok) return withSecurityHeaders(baked)
   const out = new Response(baked.body, baked)
   out.headers.set('Cache-Control', FIRMS_REVALIDATE)
-  out.headers.set('X-Content-Type-Options', 'nosniff')
+  applySecurityHeaders(out.headers)
   return out
 }
 
@@ -79,21 +104,22 @@ export default {
       return new Response('Not found', {
         status: 404,
         headers: {
+          ...SECURITY_HEADERS,
           'Cache-Control': 'no-store',
           'Content-Type': 'text/plain; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff',
         },
       })
     }
 
     // _headers may not be applied to responses that pass through a Worker,
-    // so restate the long cache a fingerprinted file has earned.
+    // so restate the long cache a fingerprinted file has earned, and the
+    // same security headers static assets already send.
     if (response.ok) {
       const out = new Response(response.body, response)
       out.headers.set('Cache-Control', IMMUTABLE)
-      out.headers.set('X-Content-Type-Options', 'nosniff')
+      applySecurityHeaders(out.headers)
       return out
     }
-    return response
+    return withSecurityHeaders(response)
   },
 }
