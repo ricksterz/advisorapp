@@ -1,4 +1,7 @@
-import { firmPath, navigate, pulsePath } from '../router.js'
+import { useMemo } from 'react'
+
+import { crdSet, listedFirmPath } from '../activeFirms.js'
+import { navigate, pulsePath } from '../router.js'
 import { MethodologyFootnote, PulseDisclaimer, TrendLine } from './PulsePage.jsx'
 import { concentrationSeries, deltaView, fmtCompactUsd, fmtCount, fmtPct, fmtQuarter, PULSE_META, usePulseStats } from '../pulse.js'
 import { usePrivateFundStats } from '../privateFunds.js'
@@ -374,8 +377,9 @@ export function DrilldownAssets() {
   )
 }
 
-export function DrilldownPrivateFunds() {
+export function DrilldownPrivateFunds({ firms }) {
   const stats = usePrivateFundStats()
+  const listed = useMemo(() => crdSet(firms), [firms])
   if (stats === undefined) return <div className="state">Loading industry data…</div>
   if (stats === null) return <div className="state">Industry statistics are not available in this build.</div>
 
@@ -491,21 +495,25 @@ export function DrilldownPrivateFunds() {
             <tr><th>Adviser</th><th className="num">Funds</th><th className="num">GAV</th></tr>
           </thead>
           <tbody>
-            {topFirms.map((f) => (
-              <tr key={f.crd}>
-                <td>
-                  {f.name ? (
-                    <a href={firmPath(f.crd)} onClick={(e) => navigate(e, firmPath(f.crd))}>
-                      {f.name}
-                    </a>
-                  ) : (
-                    `CRD ${f.crd}`
-                  )}
-                </td>
-                <td className="num">{fmtCount(f.fund_count)}</td>
-                <td className="num">{fmtCompactUsd(f.gav)}</td>
-              </tr>
-            ))}
+            {topFirms.map((f) => {
+              const path = listedFirmPath(f.crd, listed)
+              const label = f.name || `CRD ${f.crd}`
+              return (
+                <tr key={f.crd}>
+                  <td>
+                    {path ? (
+                      <a href={path} onClick={(e) => navigate(e, path)}>
+                        {label}
+                      </a>
+                    ) : (
+                      label
+                    )}
+                  </td>
+                  <td className="num">{fmtCount(f.fund_count)}</td>
+                  <td className="num">{fmtCompactUsd(f.gav)}</td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
