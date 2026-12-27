@@ -126,6 +126,18 @@ def test_generate_writes_pulse_sections(tmp_path):
     assert "Capital formation — Industry Pulse · Open Disclosure" in capital
 
 
+def test_prerendered_pulse_pages_do_not_emit_firm_profile_links(tmp_path):
+    data, dist = write_site(
+        tmp_path,
+        [{"crd": 105958, "legal_name": "LISTED FIRM LLC", "business_name": None, "state": "NY"}],
+    )
+    generate(data, "https://open-disclosure.com", dist, max_files=1000)
+    for name in ("pulse.html", "pulse/growth.html", "pulse/private-funds.html"):
+        page = (dist / name).read_text()
+        assert 'href="/firm/' not in page
+        assert "href='/firm/" not in page
+
+
 def test_generate_writes_the_tool_pages(tmp_path):
     data, dist = write_site(tmp_path, [])
     generate(data, "https://open-disclosure.com", dist, max_files=1000)

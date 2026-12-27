@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
+import { advisorPath, crdSet, listedEmployerCrd } from '../activeFirms.js'
 import { searchAdvisors } from '../advisors.js'
 import { fmtCompactUsd } from '../pulse.js'
 import { firmPath, navigate } from '../router.js'
@@ -10,9 +11,6 @@ const goToFirm = (firm) => {
   window.history.pushState(null, '', firmPath(firm.crd))
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
-
-// An advisor opens on their (first) firm's page, scrolled to them in its roster.
-export const advisorPath = (entry) => `${firmPath(entry[2][0])}?advisor=${entry[0]}`
 
 const goTo = (path) => {
   window.history.pushState(null, '', path)
@@ -74,14 +72,19 @@ export default function FirmSearch({
     [firms, query, exclude, advisors],
   )
   const people = useAdvisorResults(query, advisors)
+  const listed = useMemo(() => crdSet(firms), [firms])
   const firmName = useMemo(() => {
     const byCrd = new Map((firms ?? []).map((f) => [f.crd, f.business_name || f.legal_name]))
     return (crd) => byCrd.get(crd)
   }, [firms])
-  // One list for the keyboard: firms first, then advisors.
+  // One list for the keyboard: firms first, then advisors whose employer is
+  // still in the active snapshot. A delisted employer has no /firm/<crd> page.
+  const advisorHits = people.results
+    .map((e) => ({ entry: e, path: advisorPath(e, listed), employer: listedEmployerCrd(e, listed) }))
+    .filter((hit) => hit.path)
   const items = [
     ...results.map((f) => ({ kind: 'firm', key: `f${f.crd}`, path: firmPath(f.crd), firm: f })),
-    ...people.results.map((e) => ({ kind: 'advisor', key: `a${e[0]}`, path: advisorPath(e), entry: e })),
+    ...advisorHits.map((hit) => ({ kind: 'advisor', key: `a${hit.entry[0]}`, path: hit.path, entry: hit.entry })),
   ]
 
   useEffect(() => {
@@ -187,26 +190,26 @@ export default function FirmSearch({
               </a>
             </li>
           ))}
-          {advisors && people.results.length > 0 && (
+          {advisors && advisorHits.length > 0 && (
             <li className="search-group" role="presentation">
               Advisors
             </li>
           )}
-          {people.results.map((e, j) => {
+          {advisorHits.map((hit, j) => {
             const i = results.length + j
-            const [crd, name, employers, city, state, designations, disclosure] = e
-            const firm = firmName(employers[0])
+            const [crd, name, employers, city, state, designations, disclosure] = hit.entry
+            const firm = firmName(hit.employer)
             const more = employers.length > 1 ? ` +${employers.length - 1}` : ''
             return (
               <li key={crd} role="option" id={`${id}-${i}`} aria-selected={i === active}>
                 <a
-                  href={advisorPath(e)}
+                  href={hit.path}
                   className={i === active ? 'active' : ''}
                   onMouseEnter={() => setActive(i)}
                   onMouseDown={(ev) => ev.preventDefault()}
                   onClick={(ev) => {
                     track('select_search_result', { result_type: 'advisor' })
-                    navigate(ev, advisorPath(e))
+                    navigate(ev, hit.path)
                     setQuery('')
                     setOpen(false)
                   }}
@@ -231,7 +234,7 @@ export default function FirmSearch({
               more of the name to narrow it.
             </li>
           )}
-          {people.results.length > 0 && (
+          {advisorHits.length > 0 && (
             <li className="search-note" role="presentation">
               Source: public SEC records, which may be out of date. A disclosures indicator does not
               constitute a finding of wrongdoing.

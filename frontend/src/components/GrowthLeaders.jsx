@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 
+import { crdSet, listedFirmPath } from '../activeFirms.js'
 import { annualized, leaders, SIZE_FILTERS, useGrowthData } from '../growth.js'
 import { fmtCompactUsd } from '../pulse.js'
-import { firmPath, navigate } from '../router.js'
+import { navigate } from '../router.js'
 import { SEGMENT_BY_ID, SEGMENTS } from '../segments.js'
 import { fmtMultiple } from '../trajectory.js'
 import { resolveWebsite, useWebsiteOverrides } from '../websiteOverrides.js'
@@ -17,16 +18,21 @@ const grewBy = (m) => (m >= 2 ? fmtMultiple(m) : `${Math.round((m - 1) * 100)}%`
 
 const fmtRate = (r) => `${r >= 0 ? '+' : '−'}${Math.abs(Math.round(r * 100))}%`
 
-function FirmName({ firm, overrides }) {
+function FirmName({ firm, overrides, listed }) {
   const site = resolveWebsite(overrides, firm.crd, firm.website_url)
   const host = site.url ? websiteHost(site.url) : null
-  const path = firmPath(firm.crd)
+  const path = listedFirmPath(firm.crd, listed)
+  const name = firm.business_name || firm.legal_name
   return (
     <span className="rank-firm-name">
       <FirmFavicon host={host} className="rank-favicon" />
-      <a className="firm-link" href={path} onClick={(e) => navigate(e, path)}>
-        {firm.business_name || firm.legal_name}
-      </a>
+      {path ? (
+        <a className="firm-link" href={path} onClick={(e) => navigate(e, path)}>
+          {name}
+        </a>
+      ) : (
+        <span className="firm-link">{name}</span>
+      )}
     </span>
   )
 }
@@ -42,6 +48,7 @@ export default function GrowthLeaders({ firms }) {
   // default shows firms that grew without a one-year step.
   const [steadyOnly, setSteadyOnly] = useState(true)
 
+  const listed = useMemo(() => crdSet(firms), [firms])
   const rows = useMemo(
     () => leaders(growth, firms, { period, segment, size, steadyOnly }),
     [growth, firms, period, segment, size, steadyOnly],
@@ -145,7 +152,7 @@ export default function GrowthLeaders({ firms }) {
                 <tr key={r.firm.crd}>
                   <td className="num">{i + 1}</td>
                   <td>
-                    <FirmName firm={r.firm} overrides={overrides} />
+                    <FirmName firm={r.firm} overrides={overrides} listed={listed} />
                     {r.jump && (
                       <span
                         className="segment-tag growth-jump"

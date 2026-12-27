@@ -20,3 +20,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # codeql-action/init writes a version-tagged config that analyze must
+      # read at the same version. Ungrouped, Dependabot opens one PR per
+      # sub-action (see #151 and #152) and CodeQL fails with a version
+      # mismatch. Group every github/codeql-action step so they move together.
+      # Security updates ignore version-update groups, so they need their own.
+      codeql-action:
+        patterns:
+          - "github/codeql-action"
+          - "github/codeql-action/*"
+      codeql-action-security:
+        applies-to: security-updates
+        patterns:
+          - "github/codeql-action"
+          - "github/codeql-action/*"
