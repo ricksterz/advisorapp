@@ -17,8 +17,12 @@ See [CLAUDE.md](CLAUDE.md) for the project brief, data sources, schema, and buil
 dispatch, and monthly on the 5th at 06:00 UTC. It resolves the latest SEC
 firm feed itself (`etl.fetch_latest`). A repository variable
 `ADV_COMPILATION_URL` can pin an exact compilation URL; when it is unset,
-the workflow finds the newest `IA_FIRM_SEC_Feed` and falls back to the
-sample fixture only if that fails.
+the workflow finds the newest `IA_FIRM_SEC_Feed`. If that feed cannot be
+resolved or fetched, the workflow fails and leaves the live firm list
+unchanged. After export, the new firm count is checked against the list
+currently published on Pages and open-disclosure.com (or a safe baseline
+if that live count cannot be read) so a truncated feed cannot replace
+production.
 
 The workflow exports `firms.json` and deploys the frontend to GitHub Pages.
 Cloudflare builds on pushes to `main` (`scripts/cf_build.sh`) and copies

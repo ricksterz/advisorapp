@@ -362,15 +362,56 @@ FEED_AFFIL_ATTRS = {
 }
 
 
-def read_firm_feed(path: Path) -> pd.DataFrame:
-    """Parse an IAPD IA_FIRM_SEC_Feed XML(.gz) into the firms schema."""
+# recover=True lets a truncated feed yield every complete <Firm> before the
+# cut. The real compilation closes these tags; their absence means the file
+# is incomplete even when thousands of firms parsed.
+_FEED_CLOSE_MARKERS = (b"</IAPDFirmSECReport>", b"</Firms>")
+
+
+def _open_feed(path: Path):
     import gzip
 
+    if str(path).endswith(".gz"):
+        return gzip.open(str(path), "rb")
+    return open(path, "rb")
+
+
+def require_complete_feed(path: Path) -> None:
+    """Fail if the IAPD XML(.gz) is truncated, unreadable, or missing its close tags.
+
+    ``iterparse(..., recover=True)`` returns every complete firm before a cut,
+    so a partial download can look like a successful parse of a smaller
+    universe. Checking gzip integrity and the closing tags rejects that file
+    before those rows can be loaded.
+    """
+    import gzip
+
+    tail = b""
+    try:
+        with _open_feed(path) as fh:
+            while True:
+                chunk = fh.read(1 << 20)
+                if not chunk:
+                    break
+                tail = (tail + chunk)[-4096:]
+    except (EOFError, OSError, gzip.BadGzipFile) as exc:
+        sys.exit(f"error: ADV feed {path} is truncated or unreadable ({exc})")
+    if not any(marker in tail for marker in _FEED_CLOSE_MARKERS):
+        sys.exit(
+            f"error: ADV feed {path} is truncated or incomplete "
+            "(missing closing Firms/IAPDFirmSECReport tag)"
+        )
+
+
+def read_firm_feed(path: Path) -> pd.DataFrame:
+    """Parse an IAPD IA_FIRM_SEC_Feed XML(.gz) into the firms schema."""
     from lxml import etree
+
+    require_complete_feed(path)
 
     rows: list[dict] = []
     skipped_unregistered = 0
-    with (gzip.open(str(path), "rb") if str(path).endswith(".gz") else open(path, "rb")) as fh:
+    with _open_feed(path) as fh:
         for _, firm in etree.iterparse(fh, events=("end",), tag="Firm", recover=True):
             def attrs(tag: str, firm=firm) -> dict:
                 el = firm.find(f".//{tag}")
