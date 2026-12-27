@@ -635,7 +635,7 @@ export default function App() {
           ) : pulse === 'assets' ? (
             <DrilldownAssets />
           ) : pulse === 'private-funds' ? (
-            <DrilldownPrivateFunds />
+            <DrilldownPrivateFunds firms={data?.firms} />
           ) : pulse === 'disclosures' ? (
             <DrilldownDisclosures />
           ) : pulse === 'capital-formation' ? (
