@@ -62,6 +62,11 @@ export const SIZE_FILTERS = [
  * Ranked rows for the leaderboard: firms with a rank for the period (so they
  * started above the floor), filtered by business model and today's size,
  * optionally without firms whose growth came in a single step.
+ *
+ * The walk is over `firms` (the active firms.json snapshot), not over
+ * `growth.firms`. firm_growth.json is refreshed on its own cadence and can
+ * still name CRDs that have since left the SEC feed; those rows have no
+ * profile page, so they stay off the board.
  */
 export function leaders(growth, firms, { period, segment, size = 'all', steadyOnly = false, limit = 50 }) {
   if (!growth?.firms || !firms?.length) return []

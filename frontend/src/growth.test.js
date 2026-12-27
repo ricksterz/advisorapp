@@ -45,6 +45,15 @@ describe('leaders', () => {
     expect(leaders(undefined, FIRMS, { period: 5 })).toEqual([])
     expect(leaders(GROWTH, null, { period: 5 })).toEqual([])
   })
+
+  it('omits CRDs that remain in the growth file after they leave firms.json', () => {
+    const growth = {
+      ...GROWTH,
+      firms: { ...GROWTH.firms, 286093: { a5: 6.99, r5: 99 } },
+    }
+    expect(leaders(growth, FIRMS, { period: 5 }).map((r) => r.firm.crd)).not.toContain(286093)
+    expect(leaders(growth, FIRMS, { period: 5 }).map((r) => r.firm.crd)).toEqual([3, 4, 2, 1])
+  })
 })
 
 describe('annualized', () => {
