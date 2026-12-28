@@ -3,11 +3,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker, {
+  ARCHIVE_PATH,
   FIRMS_PATH,
+  PAGES_ARCHIVE_URL,
   PAGES_FIRMS_URL,
   SECURITY_HEADERS,
+  firmCrdFromPath,
   isSpaFallback,
   publishedFirms,
+  publishedJson,
 } from '../../worker/index.js'
 
 const html = () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html; charset=utf-8' } })
@@ -93,6 +97,86 @@ describe('asset worker', () => {
     expect(await res.text()).toBe(baked)
     expect(res.headers.get('content-type')).toBe('application/json')
     expect(res.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate')
+    expectSecurityHeaders(res)
+  })
+
+  it('serves archived_firms.json from the Pages deploy without the immutable asset cache', async () => {
+    const body = '{"generated_at":"2026-12-28T00:08:52+00:00","count":1,"firms":[{"crd":2993}]}'
+    const res = await publishedJson(PAGES_ARCHIVE_URL, async (url) => {
+      expect(url).toBe(PAGES_ARCHIVE_URL)
+      return new Response(body, { status: 200 })
+    })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
+    expect(await res.text()).toBe(body)
+    expectSecurityHeaders(res)
+  })
+
+  it('parses a firm CRD from the profile path', () => {
+    expect(firmCrdFromPath('/firm/2993')).toBe(2993)
+    expect(firmCrdFromPath('/firm/2993/')).toBe(2993)
+    expect(firmCrdFromPath('/firm/abc')).toBeNull()
+    expect(firmCrdFromPath('/pulse')).toBeNull()
+  })
+
+  it('returns 200 for an archived firm whose prerendered file is missing', async () => {
+    vi.stubGlobal('fetch', async (url) => {
+      expect(url).toBe(PAGES_ARCHIVE_URL)
+      return new Response(JSON.stringify({ firms: [{ crd: 2993 }] }), { status: 200 })
+    })
+    const res = await worker.fetch(new Request('https://open-disclosure.com/firm/2993'), {
+      ASSETS: {
+        fetch: async (req) => {
+          const path = new URL(req.url).pathname
+          if (path === '/firm/2993') {
+            return new Response('<!doctype html><meta name="robots" content="noindex">', {
+              status: 404,
+              headers: { 'content-type': 'text/html; charset=utf-8' },
+            })
+          }
+          if (path === '/index.html') {
+            return new Response('<!doctype html><div id="root"></div>', {
+              status: 200,
+              headers: { 'content-type': 'text/html; charset=utf-8' },
+            })
+          }
+          return new Response('missing', { status: 404 })
+        },
+      },
+    })
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('id="root"')
+    expectSecurityHeaders(res)
+  })
+
+  it('keeps a real 404 for a CRD that is neither listed nor archived', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ firms: [{ crd: 2993 }] }), { status: 200 }))
+    const notFound = '<!doctype html><meta name="robots" content="noindex"><title>Page not found · Open Disclosure</title>'
+    const res = await worker.fetch(new Request('https://open-disclosure.com/firm/1'), {
+      ASSETS: {
+        fetch: async () =>
+          new Response(notFound, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }),
+      },
+    })
+    expect(res.status).toBe(404)
+    expect(await res.text()).toContain('noindex')
+    expectSecurityHeaders(res)
+  })
+
+  it('passes a prerendered firm page through without the immutable asset cache', async () => {
+    const res = await worker.fetch(new Request('https://open-disclosure.com/firm/105958'), {
+      ASSETS: {
+        fetch: async () =>
+          new Response('<!doctype html><title>VANGUARD</title>', {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+          }),
+      },
+    })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).not.toBe('public, max-age=31536000, immutable')
+    expect(await res.text()).toContain('VANGUARD')
     expectSecurityHeaders(res)
   })
 

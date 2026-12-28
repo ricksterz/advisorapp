@@ -8,20 +8,29 @@
 // that HTML under the bundle's hashed name and shows a blank page until its
 // cache is cleared. A missing asset must be a 404 that nothing keeps.
 //
-// /firms.json — the monthly GitHub Pages refresh (pages.yml, the 5th) does
-// not push to main, and main is pull-request only, so Cloudflare's
-// push-triggered build does not run. This worker serves the firm list from
-// that Pages deploy, which is where the monthly job writes it. The copy
-// baked into the asset bundle at the last build is the fallback when Pages
-// is unreachable. Prerendered HTML and sitemap.xml still update on the next
-// push, or when CLOUDFLARE_DEPLOY_HOOK is set and the Pages workflow calls it.
+// /firms.json and /archived_firms.json — the monthly GitHub Pages refresh
+// (pages.yml, the 5th) does not push to main, and main is pull-request only,
+// so Cloudflare's push-triggered build does not run. This worker serves
+// those files from that Pages deploy, which is where the monthly job writes
+// them. The copy baked into the asset bundle at the last build is the
+// fallback when Pages is unreachable. Prerendered HTML and sitemap.xml still
+// update on the next push, or when CLOUDFLARE_DEPLOY_HOOK is set and the
+// Pages workflow calls it.
+//
+// /firm/<crd> — an archived CRD must be HTTP 200 even when the last
+// Cloudflare build has not yet written firm/<crd>.html. An unknown CRD
+// stays a real 404 with the noindex 404 page.
 
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 const FIRMS_CACHE = 'public, max-age=3600'
 const FIRMS_REVALIDATE = 'public, max-age=0, must-revalidate'
 
 export const PAGES_FIRMS_URL = 'https://ricksterz.github.io/advisorapp/firms.json'
+export const PAGES_ARCHIVE_URL = 'https://ricksterz.github.io/advisorapp/archived_firms.json'
 export const FIRMS_PATH = '/firms.json'
+export const ARCHIVE_PATH = '/archived_firms.json'
+
+const FIRM_PATH = /^\/firm\/(\d+)\/?$/
 
 // frontend/public/_headers applies these to static assets. Responses this
 // Worker constructs (and asset responses it rewrites) do not inherit that
@@ -41,6 +50,11 @@ export function isSpaFallback(pathname, response) {
   return (response.headers.get('content-type') || '').includes('text/html')
 }
 
+export function firmCrdFromPath(pathname) {
+  const match = pathname.match(FIRM_PATH)
+  return match ? Number(match[1]) : null
+}
+
 function applySecurityHeaders(headers) {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     headers.set(name, value)
@@ -53,7 +67,7 @@ function withSecurityHeaders(response) {
   return out
 }
 
-function firmsHeaders(cacheControl) {
+function jsonHeaders(cacheControl) {
   return {
     ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
@@ -61,22 +75,27 @@ function firmsHeaders(cacheControl) {
   }
 }
 
-/** The published firm list, or null when Pages doesn't return one.
+/** The published JSON file, or null when Pages doesn't return one.
  * `fetchImpl` is injectable for tests. */
-export async function publishedFirms(fetchImpl = fetch) {
-  const upstream = await fetchImpl(PAGES_FIRMS_URL, { redirect: 'follow' })
+export async function publishedJson(url, fetchImpl = fetch) {
+  const upstream = await fetchImpl(url, { redirect: 'follow' })
   if (!upstream.ok) return null
-  return new Response(upstream.body, { status: 200, headers: firmsHeaders(FIRMS_CACHE) })
+  return new Response(upstream.body, { status: 200, headers: jsonHeaders(FIRMS_CACHE) })
 }
 
-async function serveFirmsJson(request, env, ctx, fetchImpl) {
+/** The published firm list, or null when Pages doesn't return one. */
+export async function publishedFirms(fetchImpl = fetch) {
+  return publishedJson(PAGES_FIRMS_URL, fetchImpl)
+}
+
+async function servePublishedJson(request, env, ctx, pagesUrl, fetchImpl) {
   const cache = typeof caches === 'undefined' ? null : caches.default
   if (cache) {
     const hit = await cache.match(request)
     if (hit) return withSecurityHeaders(hit)
   }
   try {
-    const fresh = await publishedFirms(fetchImpl)
+    const fresh = await publishedJson(pagesUrl, fetchImpl)
     if (fresh) {
       const put = cache?.put(request, fresh.clone())
       if (put) ctx?.waitUntil?.(put)
@@ -93,10 +112,61 @@ async function serveFirmsJson(request, env, ctx, fetchImpl) {
   return out
 }
 
+function archivedCrdSet(payload) {
+  const set = new Set()
+  for (const firm of payload?.firms ?? []) {
+    const crd = Number(firm?.crd)
+    if (Number.isFinite(crd)) set.add(crd)
+  }
+  return set
+}
+
+async function loadArchivedCrds(request, env, fetchImpl) {
+  const archiveUrl = new URL(ARCHIVE_PATH, request.url)
+  try {
+    const fresh = await fetchImpl(PAGES_ARCHIVE_URL, { redirect: 'follow' })
+    if (fresh.ok) return archivedCrdSet(await fresh.json())
+  } catch {
+    // Fall through to the baked copy.
+  }
+  const baked = await env.ASSETS.fetch(new Request(archiveUrl, request))
+  if (!baked.ok) return new Set()
+  try {
+    return archivedCrdSet(await baked.json())
+  } catch {
+    return new Set()
+  }
+}
+
+async function serveFirmPage(request, env, crd, fetchImpl) {
+  const response = await env.ASSETS.fetch(request)
+  if (response.ok) {
+    // Firm HTML is rewritten in place on each deploy, so it must not pick
+    // up the immutable cache hashed bundles use.
+    return withSecurityHeaders(response)
+  }
+  const archived = await loadArchivedCrds(request, env, fetchImpl)
+  if (archived.has(crd)) {
+    const shell = await env.ASSETS.fetch(new Request(new URL('/index.html', request.url), request))
+    const page = shell.ok ? shell : response
+    const out = new Response(page.body, { status: 200, headers: page.headers })
+    applySecurityHeaders(out.headers)
+    return out
+  }
+  return withSecurityHeaders(response)
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url)
-    if (pathname === FIRMS_PATH) return serveFirmsJson(request, env, ctx)
+    const fetchImpl = (...args) => fetch(...args)
+    if (pathname === FIRMS_PATH) return servePublishedJson(request, env, ctx, PAGES_FIRMS_URL, fetchImpl)
+    if (pathname === ARCHIVE_PATH) {
+      return servePublishedJson(request, env, ctx, PAGES_ARCHIVE_URL, fetchImpl)
+    }
+
+    const firmCrd = firmCrdFromPath(pathname)
+    if (firmCrd != null) return serveFirmPage(request, env, firmCrd, fetchImpl)
 
     const response = await env.ASSETS.fetch(request)
 

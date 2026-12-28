@@ -43,6 +43,29 @@ def test_description_matches_the_frontend():
     )
 
 
+def test_archived_description_and_banner():
+    firm = {
+        "crd": 2993,
+        "business_name": "H.M. PAYSON",
+        "legal_name": "H. M. PAYSON & CO.",
+        "state": "FL",
+        "aum_total": 9_089_039_931,
+        "disciplinary_flag_count": 0,
+        "last_seen": "2026-09-10",
+    }
+    assert fp.description(firm, archived=True) == (
+        "Archival snapshot. H.M. PAYSON (CRD 2993, FL): $9.1B in regulatory AUM, "
+        "0 Item 11 yes answers. Fees, client mix, staffing and growth from SEC Form ADV filings. "
+        "Last listed 2026-09-10."
+    )
+    out = fp.body(firm, {}, archived=True)
+    assert "No longer SEC-registered" in out
+    assert "closed, merged, or transitioned to state registration" in out
+    assert "adviserinfo.sec.gov/firm/summary/2993" in out
+    assert "defunct" not in out.lower() and "terminated" not in out.lower()
+    assert "No longer SEC-registered" not in fp.body(PATHSTONE, EXTRAS)
+
+
 def test_money_and_multiples_match_the_frontend_formatters():
     assert [fp.fmt_usd(v) for v in (2.4e12, 1.5e10, 5.78e8, 4.2e9, 3.1e6, 950)] == [
         "$2.4T", "$15B", "$578M", "$4.2B", "$3.1M", "$950",

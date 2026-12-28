@@ -20,17 +20,20 @@
 #
 # A scheduled Pages run does not push to main, and main requires a pull
 # request, so this build does not run on the monthly refresh. Between
-# builds, worker/index.js serves /firms.json from the same Pages URL. This
-# script still bakes a copy: prerendered pages are built from it, and the
-# worker falls back to it when Pages is unreachable.
+# builds, worker/index.js serves /firms.json and /archived_firms.json from
+# the same Pages URL. This script still bakes a copy: prerendered pages
+# are built from it, and the worker falls back to it when Pages is
+# unreachable.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MAX_ATTEMPTS="${MAX_ATTEMPTS:-8}"
 SLEEP_SECONDS="${SLEEP_SECONDS:-20}"
 OUT=frontend/public/firms.json
+ARCHIVE_OUT=frontend/public/archived_firms.json
 TMP="$(mktemp)"
-trap 'rm -f "$TMP"' EXIT
+ARCHIVE_TMP="$(mktemp)"
+trap 'rm -f "$TMP" "$ARCHIVE_TMP"' EXIT
 
 fresh_enough() {
   python3 - "$1" <<'PY'
@@ -71,6 +74,29 @@ else
   echo "live data unavailable after $MAX_ATTEMPTS attempts, using committed firms.json"
 fi
 
+# The archive is smaller and may 404 on the first deploy that introduces it.
+# Retry alongside the firm list; fall back to the committed backfill.
+got_archive=0
+for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+  if curl -fsSL https://ricksterz.github.io/advisorapp/archived_firms.json -o "$ARCHIVE_TMP"; then
+    got_archive=1
+    if fresh_enough "$ARCHIVE_TMP"; then
+      echo "archived_firms.json is fresh (attempt $attempt/$MAX_ATTEMPTS)"
+      break
+    fi
+    echo "archived_firms.json looks stale (attempt $attempt/$MAX_ATTEMPTS); waiting ${SLEEP_SECONDS}s"
+  else
+    echo "archived_firms.json fetch failed (attempt $attempt/$MAX_ATTEMPTS); waiting ${SLEEP_SECONDS}s"
+  fi
+  sleep "$SLEEP_SECONDS"
+done
+
+if [ "$got_archive" = "1" ]; then
+  cp "$ARCHIVE_TMP" "$ARCHIVE_OUT"
+else
+  echo "live archive unavailable after $MAX_ATTEMPTS attempts, using committed archived_firms.json"
+fi
+
 cd frontend && npm ci && npm run build && cd ..
 
 # gen_static_pages writes a real HTML file per route with the correct
@@ -79,7 +105,7 @@ cd frontend && npm ci && npm run build && cd ..
 # with proper canonical tag" against all ~17K firm URLs. It runs on the
 # build image's stock python3 (stdlib only -- no pip install needed), and
 # fails the build if dist would exceed the Free plan's 20,000-file cap.
-python3 -m etl.gen_static_pages --data "$OUT" --site https://open-disclosure.com --out frontend/dist
+python3 -m etl.gen_static_pages --data "$OUT" --archived "$ARCHIVE_OUT" --site https://open-disclosure.com --out frontend/dist
 
 # Vite copied the committed frontend/public/sitemap.xml, a stale snapshot.
 # pages.yml regenerates it for GitHub Pages; do the same here from the

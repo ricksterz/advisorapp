@@ -66,6 +66,14 @@ DISCLAIMER = (
 IAPD_URL = "https://adviserinfo.sec.gov/firm/summary/{crd}"
 TOP_HOLDINGS = 5
 
+# Keep in sync with frontend/src/archivedFirms.js. Firms leave the SEC feed
+# for several reasons, so the copy does not say the firm closed.
+ARCHIVE_BANNER_TITLE = "No longer SEC-registered"
+ARCHIVE_BANNER_BODY = (
+    "This firm is not in the current SEC registered-adviser snapshot. "
+    "It may have closed, merged, or transitioned to state registration."
+)
+
 
 def esc(text) -> str:
     return html.escape(str(text), quote=True)
@@ -165,7 +173,7 @@ def _holdings(firm: dict, extras: dict) -> tuple[str, list[str]] | None:
     return (lead, [h["issuer"] for h in filer.get("top", [])[:TOP_HOLDINGS]])
 
 
-def description(firm: dict) -> str:
+def description(firm: dict, archived: bool = False) -> str:
     """Meta description with the firm's own numbers. Mirrors usePageMeta."""
     name = name_of(firm)
     where = f", {firm['state']}" if firm.get("state") else ""
@@ -176,9 +184,20 @@ def description(firm: dict) -> str:
         facts.append(f"{fmt_count(firm['employees_total'])} employees")
     disclosures = firm.get("disciplinary_flag_count") or 0
     facts.append(f"{disclosures} Item 11 yes answer{'' if disclosures == 1 else 's'}")
+    seen = f" Last listed {firm['last_seen']}." if archived and firm.get("last_seen") else ""
+    prefix = "Archival snapshot. " if archived else ""
     return (
-        f"{name} (CRD {firm['crd']}{where}): {', '.join(facts)}. Fees, client mix, "
-        "staffing and growth from SEC Form ADV filings."
+        f"{prefix}{name} (CRD {firm['crd']}{where}): {', '.join(facts)}. Fees, client mix, "
+        f"staffing and growth from SEC Form ADV filings.{seen}"
+    )
+
+
+def archive_banner(crd: int) -> str:
+    return (
+        '<div class="archive-banner" role="status">'
+        f"<strong>{esc(ARCHIVE_BANNER_TITLE)}.</strong> {esc(ARCHIVE_BANNER_BODY)} "
+        f'<a href="{esc(IAPD_URL.format(crd=crd))}">Check the official record on SEC IAPD</a>.'
+        "</div>"
     )
 
 
@@ -237,7 +256,7 @@ def _tools(crd: int) -> str:
     return f'<nav class="detail-card" aria-label="Tools for this firm"><h2>Tools</h2><ul class="prerender-facts">{links}</ul></nav>'
 
 
-def body(firm: dict, extras: dict) -> str:
+def body(firm: dict, extras: dict, archived: bool = False) -> str:
     """The summary block shown until the app renders the full page."""
     crd = firm["crd"]
     name = name_of(firm)
@@ -314,13 +333,20 @@ def body(firm: dict, extras: dict) -> str:
             line += f". Largest: {', '.join(top)}"
         facts.append(f"<li>{esc(line.rstrip('.'))}.</li>")
 
+    banner = archive_banner(crd) if archived else ""
+    source_note = (
+        "Last-known figures from the firm’s Form ADV filing while it was SEC-registered. "
+        if archived
+        else "From the firm’s Form ADV filing. "
+    )
     return (
         '<div id="prerender"><main class="shell"><section class="firm-detail">'
+        f"{banner}"
         f'<div class="detail-head"><h1>{esc(name)}</h1>'
         f'<p class="detail-sub">{esc(" · ".join(sub))}</p>{chips}</div>'
         f'<div class="tiles">{tiles}</div>'
         f'<div class="detail-card"><h2>At a glance</h2><ul class="prerender-facts">{"".join(facts)}</ul>'
-        f'<p class="detail-note">From the firm’s Form ADV filing. '
+        f'<p class="detail-note">{source_note}'
         f'<a href="{esc(IAPD_URL.format(crd=crd))}">Official record on adviserinfo.sec.gov</a>.</p></div>'
         f'{_tools(crd)}'
         f'<p class="pulse-disclaimer">{esc(DISCLAIMER)} <a href="/legal">Full disclaimer</a>.</p>'

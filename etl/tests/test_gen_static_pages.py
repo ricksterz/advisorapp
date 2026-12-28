@@ -149,6 +149,37 @@ def test_generate_writes_the_tool_pages(tmp_path):
     assert "no firm&#x27;s fees or industry averages are assumed" in fees
 
 
+def test_generate_writes_archived_firm_pages_and_skips_unknown_crds(tmp_path):
+    firms = [{"crd": 101, "legal_name": "ALPHA LLC", "business_name": "ALPHA", "state": "NY"}]
+    data, dist = write_site(tmp_path, firms)
+    archived = tmp_path / "archived_firms.json"
+    archived.write_text(
+        json.dumps(
+            {
+                "firms": [
+                    {
+                        "crd": 2993,
+                        "legal_name": "H. M. PAYSON & CO.",
+                        "business_name": "H.M. PAYSON",
+                        "state": "FL",
+                        "aum_total": 9089039931,
+                        "last_seen": "2026-09-10",
+                    }
+                ]
+            }
+        )
+    )
+    generate(data, "https://open-disclosure.com", dist, max_files=1000, archived_path=archived)
+
+    page = (dist / "firm" / "2993.html").read_text()
+    assert '<link rel="canonical" href="https://open-disclosure.com/firm/2993" />' in page
+    assert "<title>H.M. PAYSON — archival Form ADV profile · Open Disclosure</title>" in page
+    assert "No longer SEC-registered" in page
+    assert "closed, merged, or transitioned to state registration" in page
+    assert 'name="robots" content="noindex"' not in page
+    assert not (dist / "firm" / "1.html").exists()
+
+
 def test_generate_writes_a_not_found_page_without_the_homepage_canonical(tmp_path):
     data, dist = write_site(tmp_path, [])
     generate(data, "https://open-disclosure.com", dist, max_files=1000)

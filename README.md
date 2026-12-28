@@ -25,12 +25,16 @@ if that live count cannot be read) so a truncated feed cannot replace
 production.
 
 The workflow exports `firms.json` and deploys the frontend to GitHub Pages.
+Firms that drop off that list are written to `archived_firms.json` so
+`/firm/<crd>` stays available as an archival page. A firm that later
+reappears in `firms.json` is removed from the archive. `sitemap.xml` still
+lists only currently registered firms.
 Cloudflare builds on pushes to `main` (`scripts/cf_build.sh`) and copies
-that file. A monthly run does not push to `main` — main only accepts pull
+those files. A monthly run does not push to `main` — main only accepts pull
 requests — so it does not start a Cloudflare build. The production worker
-serves `/firms.json` from the Pages deploy, so the firm list on
-open-disclosure.com updates with the monthly refresh. Prerendered HTML and
-`sitemap.xml` on Cloudflare update on the next push. To rebuild those on
+serves `/firms.json` and `/archived_firms.json` from the Pages deploy, so
+the firm list on open-disclosure.com updates with the monthly refresh.
+Prerendered HTML and `sitemap.xml` on Cloudflare update on the next push. To rebuild those on
 the monthly run, set the Actions secret `CLOUDFLARE_DEPLOY_HOOK` to a
 Workers Builds deploy hook URL; the workflow POSTs it after a scheduled or
 manual Pages deploy. No other secret is required for the firm list itself.

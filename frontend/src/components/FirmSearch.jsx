@@ -78,7 +78,7 @@ export default function FirmSearch({
     return (crd) => byCrd.get(crd)
   }, [firms])
   // One list for the keyboard: firms first, then advisors whose employer is
-  // still in the active snapshot. A delisted employer has no /firm/<crd> page.
+  // still in the active snapshot. Search does not link to archival /firm/<crd> pages.
   const advisorHits = people.results
     .map((e) => ({ entry: e, path: advisorPath(e, listed), employer: listedEmployerCrd(e, listed) }))
     .filter((hit) => hit.path)

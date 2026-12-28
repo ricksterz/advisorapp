@@ -223,28 +223,30 @@ def render(template: str, *, title: str, description: str, canonical: str) -> st
     return out
 
 
-def firm_meta(firm: dict, site: str) -> tuple[str, str, str]:
+def firm_meta(firm: dict, site: str, archived: bool = False) -> tuple[str, str, str]:
     """Title, description and canonical for one firm — mirrors FirmDetail.jsx."""
     name = firm_prerender.name_of(firm)
+    kind = "archival Form ADV profile" if archived else "Form ADV profile"
     return (
-        f"{name} — Form ADV profile · Open Disclosure",
-        firm_prerender.description(firm),
+        f"{name} — {kind} · Open Disclosure",
+        firm_prerender.description(firm, archived=archived),
         f"{site}/firm/{firm['crd']}",
     )
 
 
-def render_firm(template: str, firm: dict, site: str, extras: dict) -> str:
+def render_firm(template: str, firm: dict, site: str, extras: dict, archived: bool = False) -> str:
     """A firm's page: its <head> tags, JSON-LD, and the visible summary."""
-    title, description, canonical = firm_meta(firm, site)
+    title, description, canonical = firm_meta(firm, site, archived=archived)
     page = render(template, title=title, description=description, canonical=canonical)
     page = page.replace("</head>", f"    {firm_prerender.jsonld(firm, site)}\n  </head>", 1)
-    return page.replace(ROOT_DIV, ROOT_DIV + firm_prerender.body(firm, extras), 1)
+    return page.replace(ROOT_DIV, ROOT_DIV + firm_prerender.body(firm, extras, archived=archived), 1)
 
 
 NOT_FOUND_TITLE = "Page not found · Open Disclosure"
 NOT_FOUND_DESCRIPTION = (
     "This page is not on Open Disclosure. The address may be mistyped, or the firm "
-    "may no longer be in the SEC’s registered-adviser snapshot."
+    "may no longer be in the SEC’s registered-adviser snapshot. "
+    "Archival pages remain available for firms that have left the SEC feed."
 )
 
 
@@ -266,8 +268,32 @@ def render_not_found(template: str) -> str:
     return page.replace("</head>", '    <meta name="robots" content="noindex" />\n  </head>', 1)
 
 
+def load_archived_firms(archived_path: Path | None, active_crds: set[int]) -> list[dict]:
+    if archived_path is None or not archived_path.is_file():
+        return []
+    payload = json.loads(archived_path.read_text())
+    firms = payload.get("firms") if isinstance(payload, dict) else None
+    if not isinstance(firms, list):
+        return []
+    out = []
+    for firm in firms:
+        try:
+            crd = int(firm["crd"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if crd in active_crds:
+            continue
+        out.append(firm)
+    return out
+
+
 def generate(
-    data_path: Path, site: str, out_dir: Path, max_files: int, extras_dir: Path | None = None
+    data_path: Path,
+    site: str,
+    out_dir: Path,
+    max_files: int,
+    extras_dir: Path | None = None,
+    archived_path: Path | None = None,
 ) -> int:
     site = site.rstrip("/")
     template_path = out_dir / "index.html"
@@ -286,8 +312,23 @@ def generate(
 
     firm_dir = out_dir / "firm"
     firm_dir.mkdir(parents=True, exist_ok=True)
+    active_crds = set()
     for firm in firms:
         page = render_firm(template, firm, site, extras)
+        (firm_dir / f"{firm['crd']}.html").write_text(page)
+        written += 1
+        try:
+            active_crds.add(int(firm["crd"]))
+        except (KeyError, TypeError, ValueError):
+            pass
+
+    # Archival pages are real files so a direct visit is HTTP 200. They stay
+    # out of sitemap.xml, which is generated from firms.json alone.
+    if archived_path is None:
+        sibling = data_path.parent / "archived_firms.json"
+        archived_path = sibling if sibling.is_file() else None
+    for firm in load_archived_firms(archived_path, active_crds):
+        page = render_firm(template, firm, site, extras, archived=True)
         (firm_dir / f"{firm['crd']}.html").write_text(page)
         written += 1
 
@@ -330,7 +371,7 @@ def generate(
         dest.write_text(page)
         written += 1
 
-    # Unknown URLs (and delisted /firm/<crd> paths, which have no file) are
+    # Unknown URLs, including a CRD that is neither listed nor archived, are
     # this document. Workers serves it with status 404; GitHub Pages does too.
     (out_dir / "404.html").write_text(render_not_found(template))
     written += 1
@@ -350,6 +391,12 @@ def generate(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--data", type=Path, required=True, help="firms.json path")
+    parser.add_argument(
+        "--archived",
+        type=Path,
+        default=None,
+        help="archived_firms.json path (defaults to archived_firms.json beside --data)",
+    )
     parser.add_argument("--site", required=True, help="canonical site origin")
     parser.add_argument("--out", type=Path, required=True, help="the built dist directory")
     parser.add_argument(
@@ -365,7 +412,7 @@ def main() -> None:
         help="directory holding firm_growth.json, form_13f.json and firm_fund_types.json",
     )
     args = parser.parse_args()
-    generate(args.data, args.site, args.out, args.max_files, args.extras)
+    generate(args.data, args.site, args.out, args.max_files, args.extras, args.archived)
 
 
 if __name__ == "__main__":

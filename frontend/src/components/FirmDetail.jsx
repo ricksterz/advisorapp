@@ -24,6 +24,7 @@ import DisclosuresCard from './DisclosuresCard.jsx'
 import GrowthCard from './GrowthCard.jsx'
 import LeverageCard from './LeverageCard.jsx'
 import DataNote from './DataNote.jsx'
+import ArchiveBanner from './ArchiveBanner.jsx'
 
 import { brochureUrl, iapdUrl } from '../sources.js'
 import { useFirmDocs } from '../firmDocs.js'
@@ -483,7 +484,7 @@ const SITE_URL = 'https://open-disclosure.com'
 // strings here and in gen_static_pages.py together.
 // The page's meta description, with the firm's own numbers. Mirrors
 // description() in etl/firm_prerender.py, which writes it into the served HTML.
-export function firmDescription(firm) {
+export function firmDescription(firm, archived = false) {
   const name = firm.business_name || firm.legal_name
   const segment = firmSegment(firm)
   const kind = segment ? `${SEGMENT_BY_ID[segment].label.toLowerCase()} with ` : ''
@@ -491,17 +492,19 @@ export function firmDescription(firm) {
   if (firm.employees_total != null) facts.push(`${firm.employees_total.toLocaleString()} employees`)
   const disclosures = firm.disciplinary_flag_count ?? 0
   facts.push(`${disclosures} Item 11 yes answer${disclosures === 1 ? '' : 's'}`)
+  const seen = archived && firm.last_seen ? ` Last listed ${firm.last_seen}.` : ''
   return (
-    `${name} (CRD ${firm.crd}${firm.state ? `, ${firm.state}` : ''}): ${facts.join(', ')}. ` +
-    'Fees, client mix, staffing and growth from SEC Form ADV filings.'
+    `${archived ? 'Archival snapshot. ' : ''}${name} (CRD ${firm.crd}${firm.state ? `, ${firm.state}` : ''}): ${facts.join(', ')}. ` +
+    `Fees, client mix, staffing and growth from SEC Form ADV filings.${seen}`
   )
 }
 
-function useFirmPageMeta(firm) {
+function useFirmPageMeta(firm, archived = false) {
   const name = firm ? firm.business_name || firm.legal_name : null
+  const kind = archived ? 'archival Form ADV profile' : 'Form ADV profile'
   usePageMeta({
-    title: firm ? `${name} — Form ADV profile · Open Disclosure` : FIRM_NOT_FOUND_TITLE,
-    description: firm ? firmDescription(firm) : NOT_FOUND_DESCRIPTION,
+    title: firm ? `${name} — ${kind} · Open Disclosure` : FIRM_NOT_FOUND_TITLE,
+    description: firm ? firmDescription(firm, archived) : NOT_FOUND_DESCRIPTION,
     path: firm ? `firm/${firm.crd}` : null,
     notFound: !firm,
   })
@@ -574,11 +577,11 @@ function OutboundLink({ href, children, sub }) {
   )
 }
 
-export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
+export default function FirmDetail({ firm, crd, allFirms, snapshot, archived = false }) {
   const docs = useFirmDocs(crd)
   const overrides = useWebsiteOverrides()
   const fundTypes = useFundTypes()
-  useFirmPageMeta(firm)
+  useFirmPageMeta(firm, archived)
   const phone = usePhone()
 
   if (!firm) {
@@ -640,9 +643,12 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
     </div>
   )
 
+  const asOf = archived ? firm.last_seen || snapshot : snapshot
+
   return (
     <section className="firm-detail">
       <BackLink />
+      {archived && <ArchiveBanner crd={firm.crd} />}
 
       <div className="detail-head">
         <div className="detail-title-row">
@@ -678,9 +684,11 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot }) {
           )}
           CRD {firm.crd}
           {firm.state && <> · {firm.state}</>}
-          {snapshot && (
+          {asOf && (
             <>
-              {' '}· <span title="Date of the SEC bulk data this page is built from">Form ADV data as of {snapshot}</span>
+              {' '}· <span title={archived ? 'Last SEC snapshot that still listed this firm' : 'Date of the SEC bulk data this page is built from'}>
+                {archived ? `Last listed ${asOf}` : `Form ADV data as of ${asOf}`}
+              </span>
             </>
           )}
         </p>

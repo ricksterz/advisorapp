@@ -5,7 +5,7 @@ const SITE_URL = 'https://open-disclosure.com'
 export const NOT_FOUND_TITLE = 'Page not found · Open Disclosure'
 export const FIRM_NOT_FOUND_TITLE = 'Firm not found · Open Disclosure'
 export const NOT_FOUND_DESCRIPTION =
-  'This page is not on Open Disclosure. The address may be mistyped, or the firm may no longer be in the SEC’s registered-adviser snapshot.'
+  'This page is not on Open Disclosure. The address may be mistyped, or the firm may no longer be in the SEC’s registered-adviser snapshot. Archival pages remain available for firms that have left the SEC feed.'
 
 // Mirrors the title and description in frontend/index.html. Client-side
 // returns to the homepage (including from a not-found view) set these,
