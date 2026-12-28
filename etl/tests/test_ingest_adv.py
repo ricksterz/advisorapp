@@ -12,6 +12,7 @@ from etl.ingest_adv import (
     pick_website,
     read_firm_feed,
     read_source,
+    require_complete_feed,
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_adv_base.csv"
@@ -110,6 +111,44 @@ def test_read_firm_feed(tmp_path):
     assert str(con.execute(
         "SELECT filing_date FROM firms WHERE crd = 900001"
     ).fetchone()[0]) == "2026-03-04"
+
+
+def test_truncated_feed_is_rejected_even_though_recover_parses_firms(tmp_path):
+    # recover=True returns every complete <Firm> before a cut, so a partial
+    # download can look like a successful parse of a smaller universe.
+    raw = FEED_FIXTURE.read_bytes()
+    truncated = tmp_path / "truncated.xml"
+    truncated.write_bytes(raw[:1800])
+    with pytest.raises(SystemExit, match="truncated or incomplete"):
+        require_complete_feed(truncated)
+    with pytest.raises(SystemExit, match="truncated or incomplete"):
+        read_firm_feed(truncated)
+
+    import gzip
+
+    gz_path = tmp_path / "truncated.xml.gz"
+    with gzip.open(gz_path, "wb") as fh:
+        fh.write(raw[:1800])
+    with pytest.raises(SystemExit, match="truncated or incomplete"):
+        read_firm_feed(gz_path)
+
+
+def test_truncated_gzip_wrapper_is_rejected(tmp_path):
+    import gzip
+
+    raw = FEED_FIXTURE.read_bytes()
+    complete = tmp_path / "feed.xml.gz"
+    with gzip.open(complete, "wb") as fh:
+        fh.write(raw)
+    blob = complete.read_bytes()
+    cut = tmp_path / "cut.xml.gz"
+    cut.write_bytes(blob[: max(1, len(blob) // 2)])
+    with pytest.raises(SystemExit, match="truncated or unreadable"):
+        read_firm_feed(cut)
+
+
+def test_complete_feed_fixture_passes_the_completeness_check():
+    require_complete_feed(FEED_FIXTURE)
 
 
 # --- choosing the firm's website among its filed Item 1.I addresses ---------

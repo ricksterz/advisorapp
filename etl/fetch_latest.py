@@ -9,8 +9,8 @@ Resolution order:
    blocked: www.sec.gov's WAF 403s cloud-hosted clients.)
 
 Used by the Pages deploy workflow when no ADV_COMPILATION_URL repository
-variable is set; exits non-zero if nothing could be resolved so the caller
-can fall back to the sample fixture.
+variable is set; exits non-zero if nothing could be resolved so the deploy
+fails instead of publishing a sample firm list.
 
 Usage:
     python -m etl.fetch_latest --dest data/raw/latest_adv_feed.xml.gz
