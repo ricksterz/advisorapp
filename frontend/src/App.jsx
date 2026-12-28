@@ -33,6 +33,7 @@ import {
   DrilldownServiceProviders,
 } from './components/PulseDrilldowns.jsx'
 import { BASE, benchmarkPath, comparePath, feesPath, firmPath, legalPath, navigate, pulsePath, useRoute, watchlistPath } from './router.js'
+import { resolveFirm } from './archivedFirms.js'
 import { HOME_DESCRIPTION, HOME_TITLE, NOT_FOUND_DESCRIPTION, NOT_FOUND_TITLE, usePageMeta } from './pageMeta.js'
 import { readTheme, writeTheme } from './theme.js'
 import { fmtCount } from './pulse.js'
@@ -308,6 +309,7 @@ export default function App() {
     active: pulse != null,
   })
   const [data, setData] = useState(null)
+  const [archivedData, setArchivedData] = useState(null)
   const [error, setError] = useState(null)
   const [query, setQuery] = useState('')
   const [minAum, setMinAum] = useState(0)
@@ -363,14 +365,27 @@ export default function App() {
       .catch((e) => setError(String(e)))
   }, [])
 
+  useEffect(() => {
+    if (firmCrd == null) return undefined
+    let alive = true
+    fetch(`${import.meta.env.BASE_URL}archived_firms.json`)
+      .then((r) => (r.ok ? r.json() : { firms: [] }))
+      .then((payload) => {
+        if (alive) setArchivedData(payload)
+      })
+      .catch(() => {
+        if (alive) setArchivedData({ firms: [] })
+      })
+    return () => {
+      alive = false
+    }
+  }, [firmCrd])
+
   // Firm pages are served with a summary of the firm already in the HTML
   // (etl/firm_prerender.py), beside the React root. It stands in while the
   // data loads, then goes once the full page can render; if the data never
   // loads, it stays as the page.
   const [prerendered] = useState(() => document.getElementById('prerender') != null)
-  useEffect(() => {
-    if (data) document.getElementById('prerender')?.remove()
-  }, [data])
 
   // Deal-structuring flags (etl/brochures.py) — a separate committed file,
   // since the brochure corpus that produces it can't be built in CI.
@@ -527,6 +542,13 @@ export default function App() {
   ]
 
   const snapshot = data?.generated_at?.slice(0, 10)
+  const resolvedFirm = firmCrd != null ? resolveFirm(data?.firms, archivedData, firmCrd) : { firm: undefined, archived: false }
+  const firmReady = !!data && (firmCrd == null || !!resolvedFirm.firm || archivedData != null)
+  useEffect(() => {
+    // Keep the archival prerender until the archive file has loaded, or a
+    // delisted CRD would flash "firm not found" after firms.json arrives.
+    if (firmCrd != null ? firmReady : data) document.getElementById('prerender')?.remove()
+  }, [data, firmCrd, firmReady])
   const visible = firms.slice(0, limit)
   const resetPage = () => setLimit(PAGE)
 
@@ -601,30 +623,33 @@ export default function App() {
       ) : firmCrd != null ? (
         <main className="shell">
           {error && <div className="state error">{error}</div>}
-          {!error && !data && !prerendered && <div className="state">Loading firm data…</div>}
-          {data &&
+          {!error && !firmReady && !prerendered && <div className="state">Loading firm data…</div>}
+          {firmReady &&
             (firmView === 'report' ? (
               <IntelligenceReport
                 key={firmCrd}
-                firm={data.firms.find((f) => f.crd === firmCrd)}
+                firm={resolvedFirm.firm}
                 crd={firmCrd}
                 allFirms={data.firms}
                 snapshot={snapshot}
+                archived={resolvedFirm.archived}
               />
             ) : firmView === 'diligence' ? (
               <DiligencePage
                 key={firmCrd}
-                firm={data.firms.find((f) => f.crd === firmCrd)}
+                firm={resolvedFirm.firm}
                 crd={firmCrd}
                 allFirms={data.firms}
                 snapshot={snapshot}
+                archived={resolvedFirm.archived}
               />
             ) : (
               <FirmDetail
-                firm={data.firms.find((f) => f.crd === firmCrd)}
+                firm={resolvedFirm.firm}
                 crd={firmCrd}
                 allFirms={data.firms}
                 snapshot={snapshot}
+                archived={resolvedFirm.archived}
               />
             ))}
         </main>

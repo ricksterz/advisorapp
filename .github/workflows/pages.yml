@@ -57,6 +57,14 @@ jobs:
         # the check stays stronger than the floor alone.
         run: python -m etl.firm_count_guard --firms-json frontend/public/firms.json
 
+      - name: Archive firms that left the SEC feed
+        # Compare the new list with the one currently published. Drop-offs
+        # join archived_firms.json; a CRD that re-registers is removed.
+        # The committed firms.json is a sample, so the previous snapshot is
+        # fetched from Pages (production as fallback). Checkout is shallow,
+        # so the published archive is the cumulative source of truth.
+        run: python -m etl.archive_firms --current frontend/public/firms.json --archive frontend/public/archived_firms.json --fetch-published
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -89,6 +97,7 @@ jobs:
         # open-disclosure.com rather than competing with it.
         run: |
           python -m etl.gen_static_pages --data frontend/public/firms.json \
+            --archived frontend/public/archived_firms.json \
             --site https://open-disclosure.com --out frontend/dist
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
@@ -126,7 +135,7 @@ jobs:
           CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
         run: |
           if [ -z "${CLOUDFLARE_DEPLOY_HOOK}" ]; then
-            echo "::notice::CLOUDFLARE_DEPLOY_HOOK is unset. open-disclosure.com serves firms.json from this Pages deploy, so the firm list updates without a rebuild. Prerendered pages and sitemap.xml on Cloudflare update on the next push to main. Set CLOUDFLARE_DEPLOY_HOOK to a Workers Builds deploy hook URL to rebuild those on this run."
+            echo "::notice::CLOUDFLARE_DEPLOY_HOOK is unset. open-disclosure.com serves firms.json and archived_firms.json from this Pages deploy, so the firm list and archival snapshots update without a rebuild. Prerendered pages and sitemap.xml on Cloudflare update on the next push to main. Set CLOUDFLARE_DEPLOY_HOOK to a Workers Builds deploy hook URL to rebuild those on this run."
             exit 0
           fi
           curl -fsS -X POST -o /dev/null --retry 3 --retry-delay 5 "$CLOUDFLARE_DEPLOY_HOOK"

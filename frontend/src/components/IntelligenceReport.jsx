@@ -24,6 +24,7 @@ import CopyLinkButton from './CopyLinkButton.jsx'
 import { firmDescription, websiteHost } from './FirmDetail.jsx'
 import { TrendLine } from './PulsePage.jsx'
 import WatchButton from './WatchButton.jsx'
+import ArchiveBanner from './ArchiveBanner.jsx'
 import { useTrackView } from '../analytics.js'
 
 const SITE_URL = 'https://open-disclosure.com'
@@ -65,7 +66,7 @@ export function useReportMeta(firm, kind) {
 
 const PEER_IDS = ['aum', 'staff', 'aum_per_pro', 'accounts_per_pro', 'aum_per_account', 'discretionary', 'hnw_clients', 'wealth_aum', 'aum_per_hnw', 'support_ratio', 'affiliations', 'disclosures']
 
-export default function IntelligenceReport({ firm, crd, allFirms, snapshot }) {
+export default function IntelligenceReport({ firm, crd, allFirms, snapshot, archived = false }) {
   const { ctx, loading } = useFirmIntel(firm, allFirms)
   const overrides = useWebsiteOverrides()
   const fundTypes = useFundTypes()
@@ -110,6 +111,7 @@ export default function IntelligenceReport({ firm, crd, allFirms, snapshot }) {
 
   return (
     <article className="report" aria-label={`Advisor Intelligence Report: ${nameOf(firm)}`}>
+      {archived && <ArchiveBanner crd={firm.crd} />}
       <div className="report-toolbar no-print">
         <a className="back-link" href={firmPath(firm.crd)} onClick={(e) => navigate(e, firmPath(firm.crd))}>
           ← {nameOf(firm)} profile

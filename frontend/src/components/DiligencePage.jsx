@@ -10,11 +10,12 @@ import CopyLinkButton from './CopyLinkButton.jsx'
 import { useReportMeta } from './IntelligenceReport.jsx'
 import WatchButton from './WatchButton.jsx'
 import { track, useTrackView } from '../analytics.js'
+import ArchiveBanner from './ArchiveBanner.jsx'
 
 const SITE_URL = 'https://open-disclosure.com'
 const nameOf = (f) => f.business_name || f.legal_name
 
-export default function DiligencePage({ firm, crd, allFirms, snapshot }) {
+export default function DiligencePage({ firm, crd, allFirms, snapshot, archived = false }) {
   const { ctx, loading } = useFirmIntel(firm, allFirms)
   const [state, setState] = useState(() => loadDiligence(crd))
   const [draft, setDraft] = useState('')
@@ -93,6 +94,7 @@ export default function DiligencePage({ firm, crd, allFirms, snapshot }) {
 
   return (
     <article className="report diligence" aria-label={`Due-diligence questionnaire: ${nameOf(firm)}`}>
+      {archived && <ArchiveBanner crd={firm.crd} />}
       <div className="report-toolbar no-print">
         <a className="back-link" href={firmPath(firm.crd)} onClick={(e) => navigate(e, firmPath(firm.crd))}>
           ← {nameOf(firm)} profile
@@ -115,7 +117,9 @@ export default function DiligencePage({ firm, crd, allFirms, snapshot }) {
         <p className="report-kicker">Due-diligence questionnaire</p>
         <h1>{nameOf(firm)}</h1>
         <p className="report-meta">
-          CRD {firm.crd} · built from SEC Form ADV data as of {snapshot ?? 'the current snapshot'}
+          CRD {firm.crd} · {archived
+            ? `archival snapshot last listed ${firm.last_seen || snapshot || 'previously'}`
+            : `built from SEC Form ADV data as of ${snapshot ?? 'the current snapshot'}`}
         </p>
         <p className="report-lede">
           Questions for your interview with the firm, generated from what it has disclosed. Firm-specific questions cite the

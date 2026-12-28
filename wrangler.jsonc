@@ -13,21 +13,24 @@
   "name": "advisorapp",
   "compatibility_date": "2026-07-01",
   // /assets/* reaches this Worker (run_worker_first) so a missing bundle is
-  // a 404 instead of the SPA shell cached for a year. /firms.json does too,
-  // so the monthly Pages refresh is what production serves. See worker/index.js.
+  // a 404 instead of the SPA shell cached for a year. /firms.json and
+  // /archived_firms.json do too, so the monthly Pages refresh is what
+  // production serves. /firm/* does too, so an archived CRD is HTTP 200
+  // even before its prerendered file is rebuilt, and an unknown CRD stays
+  // a real 404. See worker/index.js.
   "main": "worker/index.js",
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/assets/*", "/firms.json"],
+    "run_worker_first": ["/assets/*", "/firms.json", "/archived_firms.json", "/firm/*"],
     "directory": "./frontend/dist",
     // Serves firm/105958.html at /firm/105958 — no trailing slash, matching
     // the URLs in sitemap.xml and the canonical tags. This is the current
     // default, pinned explicitly because the pre-rendered pages are useless
     // if a future default change routes these to the SPA shell instead.
     // Every real route has a pre-rendered HTML file, so client-side routing
-    // does not need an index.html fallback. Unknown paths, including a
-    // delisted /firm/<crd>, have no file and are served dist/404.html with
-    // status 404.
+    // does not need an index.html fallback. Unknown paths have no file and
+    // are served dist/404.html with status 404. Archived /firm/<crd> pages
+    // are prerendered and also handled by the Worker.
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   },
