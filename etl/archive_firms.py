@@ -54,6 +54,7 @@ SNAPSHOT_FIELDS = (
     "crd",
     "legal_name",
     "business_name",
+    "city",
     "state",
     "country",
     "website_url",
@@ -301,6 +302,8 @@ def parse_iapd(payload: dict) -> dict:
         out["legal_name"] = legal
     if business:
         out["business_name"] = business
+    if address.get("city"):
+        out["city"] = address["city"]
     if address.get("state"):
         out["state"] = address["state"]
     if address.get("country"):

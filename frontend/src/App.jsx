@@ -8,6 +8,7 @@ import { PRESETS, defaultConfig } from './benchmarking/presets.js'
 import { configFromLocation, urlForConfig } from './benchmarking/url.js'
 import MethodologyPanel from './components/MethodologyPanel.jsx'
 import FirmDetail, { websiteHost } from './components/FirmDetail.jsx'
+import AdvisersHub from './components/AdvisersHub.jsx'
 import DealPatternsSection from './components/DealPatternsSection.jsx'
 import PulsePage from './components/PulsePage.jsx'
 import GrowthLeaders from './components/GrowthLeaders.jsx'
@@ -32,7 +33,7 @@ import {
   DrilldownPrivateFunds,
   DrilldownServiceProviders,
 } from './components/PulseDrilldowns.jsx'
-import { BASE, benchmarkPath, comparePath, feesPath, firmPath, legalPath, navigate, pulsePath, useRoute, watchlistPath } from './router.js'
+import { BASE, advisersPath, benchmarkPath, comparePath, feesPath, firmPath, legalPath, navigate, pulsePath, useRoute, watchlistPath } from './router.js'
 import { resolveFirm } from './archivedFirms.js'
 import { HOME_DESCRIPTION, HOME_TITLE, NOT_FOUND_DESCRIPTION, NOT_FOUND_TITLE, usePageMeta } from './pageMeta.js'
 import { readTheme, writeTheme } from './theme.js'
@@ -297,7 +298,7 @@ const PULSE_TITLES = {
 
 export default function App() {
   const [theme, setTheme] = useTheme()
-  const { firmCrd, firmView, pulse, compare, legal, page, benchmarkCrd, notFound } = useRoute()
+  const { firmCrd, firmView, pulse, compare, legal, page, benchmarkCrd, advisers, advisersPage, notFound } = useRoute()
   const watchlist = useWatchlist()
   const watchCount = Object.keys(watchlist.firms).length
 
@@ -389,7 +390,7 @@ export default function App() {
 
   // Deal-structuring flags (etl/brochures.py) — a separate committed file,
   // since the brochure corpus that produces it can't be built in CI.
-  const onHome = !notFound && firmCrd == null && pulse == null && compare == null && !legal && page == null
+  const onHome = !notFound && firmCrd == null && pulse == null && compare == null && !legal && page == null && advisers == null
   usePageMeta({
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
@@ -620,6 +621,11 @@ export default function App() {
           {error && <div className="state error">{error}</div>}
           <ComparePage crds={compare} allFirms={data?.firms} snapshot={snapshot} />
         </main>
+      ) : advisers != null ? (
+        <main className="shell">
+          {error && <div className="state error">{error}</div>}
+          <AdvisersHub slug={advisers || null} page={advisersPage} allFirms={data?.firms} />
+        </main>
       ) : firmCrd != null ? (
         <main className="shell">
           {error && <div className="state error">{error}</div>}
@@ -702,6 +708,10 @@ export default function App() {
           <p className="hero-proof">
             {data ? `${fmtCount(data.count)} firms` : 'Every registered firm'} · SEC Form ADV snapshot{' '}
             {snapshot ?? '—'} · every figure linked to its source
+            {' · '}
+            <a href={advisersPath()} onClick={(e) => navigate(e, advisersPath())}>
+              Browse advisers by state
+            </a>
           </p>
         </section>
 

@@ -112,30 +112,138 @@ async function servePublishedJson(request, env, ctx, pagesUrl, fetchImpl) {
   return out
 }
 
-function archivedCrdSet(payload) {
-  const set = new Set()
+function archivedFirmMap(payload) {
+  const map = new Map()
   for (const firm of payload?.firms ?? []) {
     const crd = Number(firm?.crd)
-    if (Number.isFinite(crd)) set.add(crd)
+    if (Number.isFinite(crd)) map.set(crd, firm)
   }
-  return set
+  return map
 }
 
-async function loadArchivedCrds(request, env, fetchImpl) {
+async function loadArchivedFirms(request, env, fetchImpl) {
   const archiveUrl = new URL(ARCHIVE_PATH, request.url)
   try {
     const fresh = await fetchImpl(PAGES_ARCHIVE_URL, { redirect: 'follow' })
-    if (fresh.ok) return archivedCrdSet(await fresh.json())
+    if (fresh.ok) return archivedFirmMap(await fresh.json())
   } catch {
     // Fall through to the baked copy.
   }
   const baked = await env.ASSETS.fetch(new Request(archiveUrl, request))
-  if (!baked.ok) return new Set()
+  if (!baked.ok) return new Map()
   try {
-    return archivedCrdSet(await baked.json())
+    return archivedFirmMap(await baked.json())
   } catch {
-    return new Set()
+    return new Map()
   }
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function fmtUsd(v) {
+  if (v == null || Number.isNaN(Number(v))) return '—'
+  const n = Number(v)
+  if (n >= 1e12) return `$${(n / 1e12).toFixed(1)}T`
+  if (n >= 1e9) return n >= 1e10 ? `$${Math.round(n / 1e9)}B` : `$${(n / 1e9).toFixed(1)}B`
+  if (n >= 1e6) return n >= 1e7 ? `$${Math.round(n / 1e6)}M` : `$${(n / 1e6).toFixed(1)}M`
+  return `$${Math.round(n).toLocaleString('en-US')}`
+}
+
+function clip(text, limit = 155) {
+  if (text.length <= limit) return text
+  const cut = text.slice(0, limit - 1).replace(/\s+\S*$/, '').replace(/[.,;:]+$/, '')
+  return `${cut || text.slice(0, limit - 1)}…`
+}
+
+function firmName(firm) {
+  return firm.business_name || firm.legal_name || `CRD ${firm.crd}`
+}
+
+/** Unique crawler HTML for an archived CRD whose prerendered file is missing. */
+export function archivedFirmHtml(shell, firm, site = 'https://open-disclosure.com') {
+  const name = firmName(firm)
+  const loc = firm.city && firm.state ? `${firm.city}, ${firm.state}` : firm.city || firm.state || firm.country
+  const ident = loc ? `CRD ${firm.crd}, ${loc}` : `CRD ${firm.crd}`
+  const title = `${name} (${ident}): archival AUM & disclosures | Open Disclosure`
+  const bits = []
+  if (firm.aum_total != null) bits.push(`${fmtUsd(firm.aum_total)} AUM`)
+  if (firm.employees_advisory != null) bits.push(`${firm.employees_advisory} advisers`)
+  if (firm.disciplinary_flag_count != null) bits.push(`${firm.disciplinary_flag_count} Item 11 yes`)
+  const place = firm.state || firm.country
+  const description = clip(
+    `Archival: ${name} (CRD ${firm.crd}): ${bits.join(', ') || 'Form ADV profile'}.${place ? ` ${place}.` : ''}${
+      firm.last_seen ? ` Last listed ${firm.last_seen}.` : ''
+    }`,
+  )
+  const canonical = `${site}/firm/${firm.crd}`
+  const summaryBits = [
+    `${name} (CRD ${firm.crd}) is not in the current SEC registered-adviser snapshot.`,
+  ]
+  if (loc) summaryBits.push(`The last-known filing placed the firm in ${loc}.`)
+  if (firm.last_seen) summaryBits.push(`This page uses the last-known snapshot from ${firm.last_seen}.`)
+  if (firm.aum_total != null) summaryBits.push(`Last-known regulatory AUM is ${fmtUsd(firm.aum_total)}.`)
+  if (firm.employees_advisory != null) {
+    summaryBits.push(`The filing reports ${firm.employees_advisory} advisory professionals.`)
+  }
+  if (firm.disciplinary_flag_count != null) {
+    summaryBits.push(`Form ADV Item 11 reports ${firm.disciplinary_flag_count} yes answers.`)
+  }
+  const summary = summaryBits.join(' ')
+  const jsonld = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'FinancialService',
+        name,
+        legalName: firm.legal_name,
+        url: canonical,
+        identifier: { '@type': 'PropertyValue', propertyID: 'CRD', value: String(firm.crd) },
+        sameAs: [`https://adviserinfo.sec.gov/firm/summary/${firm.crd}`],
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Open Disclosure', item: `${site}/` },
+          { '@type': 'ListItem', position: 2, name, item: canonical },
+        ],
+      },
+    ],
+  })
+    .replace(/&/g, '\\u0026')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+
+  let page = shell
+  page = page.replace(/<title>.*?<\/title>/s, `<title>${escapeHtml(title)}</title>`)
+  page = page.replace(
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/>/s,
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+  )
+  page = page.replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${canonical}" />`)
+  page = page.replace(/<meta property="og:title" content="[^"]*"\s*\/>/, `<meta property="og:title" content="${escapeHtml(title)}" />`)
+  page = page.replace(
+    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/s,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+  )
+  page = page.replace(/<meta property="og:url" content="[^"]*"\s*\/>/, `<meta property="og:url" content="${canonical}" />`)
+  if (page.includes('</head>')) {
+    page = page.replace('</head>', `    <script type="application/ld+json">${jsonld}</script>\n  </head>`)
+  }
+  const body = `<div id="prerender"><main class="shell"><section class="firm-detail"><div class="archive-banner" role="status"><strong>No longer SEC-registered.</strong> This firm is not in the current SEC registered-adviser snapshot. It may have closed, merged, or transitioned to state registration. <a href="https://adviserinfo.sec.gov/firm/summary/${firm.crd}">Check the official record on SEC IAPD</a>.</div><h1>${escapeHtml(name)}</h1><p class="firm-summary">${escapeHtml(summary)}</p><p class="detail-note"><a href="/">Open Disclosure</a> · <a href="/advisers">Advisers by state</a></p></section></main></div>`
+  if (page.includes('<div id="root"></div>')) {
+    page = page.replace('<div id="root"></div>', `<div id="root"></div>${body}`)
+  } else if (page.includes('</body>')) {
+    page = page.replace('</body>', `${body}</body>`)
+  } else {
+    page += body
+  }
+  return page
 }
 
 async function serveFirmPage(request, env, crd, fetchImpl) {
@@ -145,11 +253,16 @@ async function serveFirmPage(request, env, crd, fetchImpl) {
     // up the immutable cache hashed bundles use.
     return withSecurityHeaders(response)
   }
-  const archived = await loadArchivedCrds(request, env, fetchImpl)
-  if (archived.has(crd)) {
+  const archived = await loadArchivedFirms(request, env, fetchImpl)
+  const firm = archived.get(crd)
+  if (firm) {
     const shell = await env.ASSETS.fetch(new Request(new URL('/index.html', request.url), request))
     const page = shell.ok ? shell : response
-    const out = new Response(page.body, { status: 200, headers: page.headers })
+    const html = archivedFirmHtml(await page.text(), firm)
+    const out = new Response(html, {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    })
     applySecurityHeaders(out.headers)
     return out
   }

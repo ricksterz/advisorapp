@@ -2498,6 +2498,30 @@ tbody tr:hover {
   line-height: 1.6;
 }
 
+.prerender-crumbs {
+  margin: 0 0 12px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.prerender-crumbs a {
+  color: inherit;
+}
+
+.firm-summary {
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 72ch;
+}
+
+.hub-list {
+  margin: 16px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
 /* "About this data" (DataNote): methodology folded under its card. */
 .data-note {
   margin-top: 10px;

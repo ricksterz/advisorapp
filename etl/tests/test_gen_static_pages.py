@@ -105,12 +105,15 @@ def test_generate_writes_one_page_per_firm(tmp_path):
 
     alpha = (dist / "firm" / "101.html").read_text()
     assert '<link rel="canonical" href="https://open-disclosure.com/firm/101" />' in alpha
-    assert "ALPHA (CRD 101, NY)" in alpha
+    assert "ALPHA (CRD 101)" in alpha
+    assert "<title>ALPHA (CRD 101, NY): AUM, Fees &amp; Disclosures | Open Disclosure</title>" in alpha
+    assert "BreadcrumbList" in alpha
+    assert 'href="/advisers/ny"' in alpha
 
     # falls back to legal_name, and omits the state clause when absent
     beta = (dist / "firm" / "202.html").read_text()
     assert "BETA LLC (CRD 202)" in beta
-    assert "<title>BETA LLC — Form ADV profile · Open Disclosure</title>" in beta
+    assert "<title>BETA LLC (CRD 202): AUM, Fees &amp; Disclosures | Open Disclosure</title>" in beta
 
 
 def test_generate_writes_pulse_sections(tmp_path):
@@ -126,16 +129,20 @@ def test_generate_writes_pulse_sections(tmp_path):
     assert "Capital formation — Industry Pulse · Open Disclosure" in capital
 
 
-def test_prerendered_pulse_pages_do_not_emit_firm_profile_links(tmp_path):
+def test_prerendered_home_and_pulse_pages_link_to_firms_and_hubs(tmp_path):
     data, dist = write_site(
         tmp_path,
-        [{"crd": 105958, "legal_name": "LISTED FIRM LLC", "business_name": None, "state": "NY"}],
+        [{"crd": 105958, "legal_name": "LISTED FIRM LLC", "business_name": None, "state": "NY", "aum_total": 2e9}],
     )
     generate(data, "https://open-disclosure.com", dist, max_files=1000)
+    home = (dist / "index.html").read_text()
+    assert 'href="/advisers"' in home
+    assert 'href="/firm/105958"' in home
+    assert 'href="/advisers/ny"' in home
     for name in ("pulse.html", "pulse/growth.html", "pulse/private-funds.html"):
         page = (dist / name).read_text()
-        assert 'href="/firm/' not in page
-        assert "href='/firm/" not in page
+        assert 'href="/firm/105958"' in page
+        assert 'href="/advisers"' in page
 
 
 def test_generate_writes_the_tool_pages(tmp_path):
@@ -173,11 +180,15 @@ def test_generate_writes_archived_firm_pages_and_skips_unknown_crds(tmp_path):
 
     page = (dist / "firm" / "2993.html").read_text()
     assert '<link rel="canonical" href="https://open-disclosure.com/firm/2993" />' in page
-    assert "<title>H.M. PAYSON — archival Form ADV profile · Open Disclosure</title>" in page
+    assert "<title>H.M. PAYSON (CRD 2993, FL): archival AUM &amp; disclosures | Open Disclosure</title>" in page
     assert "No longer SEC-registered" in page
     assert "closed, merged, or transitioned to state registration" in page
     assert 'name="robots" content="noindex"' not in page
+    assert "Last-known regulatory AUM" in page
     assert not (dist / "firm" / "1.html").exists()
+    # related links on the archival page point at the active firm, never a 404 CRD
+    assert 'href="/firm/101"' in page
+    assert 'href="/firm/1"' not in page
 
 
 def test_generate_writes_a_not_found_page_without_the_homepage_canonical(tmp_path):
@@ -191,6 +202,23 @@ def test_generate_writes_a_not_found_page_without_the_homepage_canonical(tmp_pat
     assert "https://open-disclosure.com/" not in page
     # The app still boots, so a visitor can leave the 404 without a reload.
     assert '<div id="root"></div>' in page
+
+
+def test_generate_writes_state_hub_pages(tmp_path):
+    firms = [
+        {"crd": 101, "legal_name": "ALPHA LLC", "business_name": "ALPHA", "state": "NY", "aum_total": 2e9},
+        {"crd": 202, "legal_name": "BETA LLC", "business_name": None, "state": "CA", "aum_total": 1e9},
+    ]
+    data, dist = write_site(tmp_path, firms)
+    generate(data, "https://open-disclosure.com", dist, max_files=1000)
+    index = (dist / "advisers.html").read_text()
+    assert '<link rel="canonical" href="https://open-disclosure.com/advisers" />' in index
+    assert 'href="/advisers/ny"' in index and 'href="/advisers/ca"' in index
+    ny = (dist / "advisers" / "ny.html").read_text()
+    assert '<link rel="canonical" href="https://open-disclosure.com/advisers/ny" />' in ny
+    assert 'href="/firm/101"' in ny
+    assert 'href="/firm/202"' not in ny
+    assert 'href="/firm/1"' not in ny
 
 
 def test_generate_writes_the_disclaimer_page(tmp_path):

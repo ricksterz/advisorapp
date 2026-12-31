@@ -8,6 +8,7 @@ import worker, {
   PAGES_ARCHIVE_URL,
   PAGES_FIRMS_URL,
   SECURITY_HEADERS,
+  archivedFirmHtml,
   firmCrdFromPath,
   isSpaFallback,
   publishedFirms,
@@ -123,7 +124,23 @@ describe('asset worker', () => {
   it('returns 200 for an archived firm whose prerendered file is missing', async () => {
     vi.stubGlobal('fetch', async (url) => {
       expect(url).toBe(PAGES_ARCHIVE_URL)
-      return new Response(JSON.stringify({ firms: [{ crd: 2993 }] }), { status: 200 })
+      return new Response(
+        JSON.stringify({
+          firms: [
+            {
+              crd: 2993,
+              business_name: 'H.M. PAYSON',
+              legal_name: 'H. M. PAYSON & CO.',
+              state: 'FL',
+              aum_total: 9089039931,
+              employees_advisory: 29,
+              disciplinary_flag_count: 0,
+              last_seen: '2026-09-10',
+            },
+          ],
+        }),
+        { status: 200 },
+      )
     })
     const res = await worker.fetch(new Request('https://open-disclosure.com/firm/2993'), {
       ASSETS: {
@@ -136,18 +153,35 @@ describe('asset worker', () => {
             })
           }
           if (path === '/index.html') {
-            return new Response('<!doctype html><div id="root"></div>', {
-              status: 200,
-              headers: { 'content-type': 'text/html; charset=utf-8' },
-            })
+            return new Response(
+              '<!doctype html><html><head><title>Open Disclosure</title><meta name="description" content="home" /><link rel="canonical" href="https://open-disclosure.com/" /></head><body><div id="root"></div></body></html>',
+              {
+                status: 200,
+                headers: { 'content-type': 'text/html; charset=utf-8' },
+              },
+            )
           }
           return new Response('missing', { status: 404 })
         },
       },
     })
     expect(res.status).toBe(200)
-    expect(await res.text()).toContain('id="root"')
+    const html = await res.text()
+    expect(html).toContain('id="root"')
+    expect(html).toContain('H.M. PAYSON (CRD 2993, FL): archival AUM')
+    expect(html).toContain('https://open-disclosure.com/firm/2993')
+    expect(html).toContain('Last-known regulatory AUM is $9.1B')
+    expect(html).not.toContain('href="https://open-disclosure.com/"')
     expectSecurityHeaders(res)
+  })
+
+  it('injects unique archived firm HTML into the SPA shell', () => {
+    const html = archivedFirmHtml(
+      '<html><head><title>Home</title></head><body><div id="root"></div></body></html>',
+      { crd: 2993, business_name: 'H.M. PAYSON', state: 'FL', aum_total: 9.1e9, last_seen: '2026-09-10' },
+    )
+    expect(html).toContain('<h1>H.M. PAYSON</h1>')
+    expect(html).toContain('BreadcrumbList')
   })
 
   it('keeps a real 404 for a CRD that is neither listed nor archived', async () => {

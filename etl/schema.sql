@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS firms (
     legal_name              VARCHAR NOT NULL,
     business_name           VARCHAR,              -- "doing business as" name
     filing_date             DATE,                 -- date of the ADV filing this row came from
+    city                    VARCHAR,              -- Item 1.F: principal office city, as filed
     state                   VARCHAR,              -- Item 1.F: principal office state (2-letter, US only)
     country                 VARCHAR,              -- Item 1.F: principal office country, as filed
                                                     -- (e.g. "United States", "United Kingdom") — the
@@ -74,6 +75,7 @@ ALTER TABLE firms ADD COLUMN IF NOT EXISTS pct_aum_private_funds DOUBLE;
 ALTER TABLE firms ADD COLUMN IF NOT EXISTS pct_aum_institutional DOUBLE;
 ALTER TABLE firms ADD COLUMN IF NOT EXISTS aum_per_hnw_client DOUBLE;
 ALTER TABLE firms ADD COLUMN IF NOT EXISTS also_broker_dealer BOOLEAN;
+ALTER TABLE firms ADD COLUMN IF NOT EXISTS city VARCHAR;
 
 
 -- Individual advisors. The original version of this table used
