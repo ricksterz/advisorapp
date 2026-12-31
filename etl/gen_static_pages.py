@@ -39,6 +39,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from etl import firm_prerender
+from etl.firm_links import LinkIndex, hub_path
 
 # Workers Static Assets caps a version at 20,000 files on the Free plan
 # (100,000 on Paid). One file per firm puts the site within a few thousand of
@@ -225,21 +226,88 @@ def render(template: str, *, title: str, description: str, canonical: str) -> st
 
 def firm_meta(firm: dict, site: str, archived: bool = False) -> tuple[str, str, str]:
     """Title, description and canonical for one firm — mirrors FirmDetail.jsx."""
-    name = firm_prerender.name_of(firm)
-    kind = "archival Form ADV profile" if archived else "Form ADV profile"
     return (
-        f"{name} — {kind} · Open Disclosure",
+        firm_prerender.title(firm, archived=archived),
         firm_prerender.description(firm, archived=archived),
         f"{site}/firm/{firm['crd']}",
     )
 
 
-def render_firm(template: str, firm: dict, site: str, extras: dict, archived: bool = False) -> str:
+def render_firm(
+    template: str,
+    firm: dict,
+    site: str,
+    extras: dict,
+    archived: bool = False,
+    related: dict | None = None,
+) -> str:
     """A firm's page: its <head> tags, JSON-LD, and the visible summary."""
     title, description, canonical = firm_meta(firm, site, archived=archived)
     page = render(template, title=title, description=description, canonical=canonical)
-    page = page.replace("</head>", f"    {firm_prerender.jsonld(firm, site)}\n  </head>", 1)
-    return page.replace(ROOT_DIV, ROOT_DIV + firm_prerender.body(firm, extras, archived=archived), 1)
+    page = page.replace("</head>", f"    {firm_prerender.jsonld(firm, site, related)}\n  </head>", 1)
+    return page.replace(
+        ROOT_DIV, ROOT_DIV + firm_prerender.body(firm, extras, archived=archived, related=related), 1
+    )
+
+
+def _hub_firm_items(firms: list[dict]) -> str:
+    return "".join(
+        "<li>"
+        f'<a href="/firm/{int(firm["crd"])}">{firm_prerender.esc(firm_prerender.name_of(firm))}</a>'
+        f' <span class="detail-note">CRD {int(firm["crd"])}'
+        f'{(" · " + firm_prerender.fmt_usd(firm["aum_total"])) if firm.get("aum_total") is not None else ""}'
+        "</span></li>"
+        for firm in firms
+    )
+
+
+def render_advisers_index(template: str, site: str, hubs: list[dict], firm_count: int) -> str:
+    title = "Investment advisers by state · Open Disclosure"
+    description = (
+        f"Browse {firm_count:,} SEC-registered investment advisers by principal-office state, "
+        "from public Form ADV filings."
+    )
+    page = render(template, title=title, description=description, canonical=f"{site}/advisers")
+    items = "".join(
+        f'<li><a href="{firm_prerender.esc(hub_path(hub["slug"]))}">{firm_prerender.esc(hub["title"])}</a>'
+        f' <span class="detail-note">{len(hub["firms"]):,} firms</span></li>'
+        for hub in hubs
+    )
+    body = (
+        '<div id="prerender"><main class="shell"><section class="firm-detail">'
+        '<nav class="prerender-crumbs" aria-label="Breadcrumb"><a href="/">Open Disclosure</a> · '
+        "<span>Advisers by state</span></nav>"
+        "<h1>Investment advisers by state</h1>"
+        f'<p class="firm-summary">{firm_count:,} SEC-registered investment advisers, grouped by the '
+        "principal-office state or country on Form ADV. Each state page links to the firm profiles.</p>"
+        f'<ul class="prerender-facts">{items}</ul>'
+        "</section></main></div>"
+    )
+    return page.replace(ROOT_DIV, ROOT_DIV + body, 1)
+
+
+def render_advisers_hub(template: str, site: str, hub: dict) -> str:
+    n = len(hub["firms"])
+    aum = sum(firm.get("aum_total") or 0 for firm in hub["firms"])
+    title = f"{hub['title']} · Open Disclosure"
+    description = firm_prerender._clip(
+        f"{n:,} SEC-registered advisers in {hub['location']}, with {firm_prerender.fmt_usd(aum)} combined regulatory AUM."
+    )
+    canonical = f"{site}{hub_path(hub['slug'])}"
+    page = render(template, title=title, description=description, canonical=canonical)
+    body = (
+        '<div id="prerender"><main class="shell"><section class="firm-detail">'
+        '<nav class="prerender-crumbs" aria-label="Breadcrumb"><a href="/">Open Disclosure</a> · '
+        '<a href="/advisers">Advisers by state</a> · '
+        f'<span>{firm_prerender.esc(hub["title"])}</span></nav>'
+        f'<h1>{firm_prerender.esc(hub["title"])}</h1>'
+        f'<p class="firm-summary">{n:,} SEC-registered investment adviser{"s" if n != 1 else ""} '
+        f'list a principal office in {firm_prerender.esc(hub["location"])}. Combined regulatory AUM is '
+        f"{firm_prerender.fmt_usd(aum)}. Figures come from public Form ADV filings.</p>"
+        f'<ul class="prerender-facts">{_hub_firm_items(hub["firms"])}</ul>'
+        "</section></main></div>"
+    )
+    return page.replace(ROOT_DIV, ROOT_DIV + body, 1)
 
 
 NOT_FOUND_TITLE = "Page not found · Open Disclosure"
@@ -313,8 +381,13 @@ def generate(
     firm_dir = out_dir / "firm"
     firm_dir.mkdir(parents=True, exist_ok=True)
     active_crds = set()
+    if archived_path is None:
+        sibling = data_path.parent / "archived_firms.json"
+        archived_path = sibling if sibling.is_file() else None
+    archived_firms = load_archived_firms(archived_path, {int(f["crd"]) for f in firms if f.get("crd") is not None})
+    links = LinkIndex(firms, archived_firms)
     for firm in firms:
-        page = render_firm(template, firm, site, extras)
+        page = render_firm(template, firm, site, extras, related=links.related(firm))
         (firm_dir / f"{firm['crd']}.html").write_text(page)
         written += 1
         try:
@@ -324,12 +397,18 @@ def generate(
 
     # Archival pages are real files so a direct visit is HTTP 200. They stay
     # out of sitemap.xml, which is generated from firms.json alone.
-    if archived_path is None:
-        sibling = data_path.parent / "archived_firms.json"
-        archived_path = sibling if sibling.is_file() else None
-    for firm in load_archived_firms(archived_path, active_crds):
-        page = render_firm(template, firm, site, extras, archived=True)
+    for firm in archived_firms:
+        page = render_firm(template, firm, site, extras, archived=True, related=links.related(firm))
         (firm_dir / f"{firm['crd']}.html").write_text(page)
+        written += 1
+
+    hubs = links.hub_pages()
+    (out_dir / "advisers.html").write_text(render_advisers_index(template, site, hubs, len(firms)))
+    written += 1
+    advisers_dir = out_dir / "advisers"
+    advisers_dir.mkdir(parents=True, exist_ok=True)
+    for hub in hubs:
+        (advisers_dir / f"{hub['slug']}.html").write_text(render_advisers_hub(template, site, hub))
         written += 1
 
     # The disclaimer page: its own canonical and a description that says what it is.

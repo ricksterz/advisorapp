@@ -29,6 +29,7 @@ export function go(path, { replace = false } = {}) {
 }
 
 export const pulsePath = (section = '') => `${BASE}pulse${section ? `/${section}` : ''}`
+export const advisersPath = (slug = '') => `${BASE}advisers${slug ? `/${slug}` : ''}`
 
 export const legalPath = () => `${BASE}legal`
 
@@ -77,6 +78,7 @@ const EMPTY_ROUTE = {
   legal: false,
   page: null,
   benchmarkCrd: null,
+  advisers: null,
   notFound: false,
 }
 
@@ -113,6 +115,8 @@ export function matchRoute(pathname, search = '', base = BASE) {
   if (/^watchlist\/?$/.test(rel)) return { ...EMPTY_ROUTE, page: 'watchlist' }
   if (/^fees\/?$/.test(rel)) return { ...EMPTY_ROUTE, page: 'fees' }
   if (/^benchmark\/?$/.test(rel)) return { ...EMPTY_ROUTE, page: 'benchmark', benchmarkCrd: digits(params.get('firm')) }
+  const advisers = rel.match(/^advisers(?:\/([a-z]{2}|other))?\/?$/)
+  if (advisers) return { ...EMPTY_ROUTE, advisers: advisers[1] ?? '' }
   if (rel === '' || rel === 'index.html') return { ...EMPTY_ROUTE }
   return { ...EMPTY_ROUTE, notFound: true }
 }
@@ -139,7 +143,7 @@ export function useRoute() {
   }, [])
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [route.firmCrd, route.firmView, route.pulse, route.compare == null, route.legal, route.page, route.notFound])
+  }, [route.firmCrd, route.firmView, route.pulse, route.compare == null, route.legal, route.page, route.advisers, route.notFound])
   return route
 }
 

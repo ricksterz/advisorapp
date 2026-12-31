@@ -38,10 +38,21 @@ def generate(data_path: Path, site: str, out_dir: Path) -> int:
         "compare",
         "fees",
         "benchmark",
+        "advisers",
     ]
     urls = [f"{site}/{p}".rstrip("/") + ("/" if not p else "") for p in static_pages] + [
         f"{site}/firm/{f['crd']}" for f in payload["firms"]
     ]
+    # State hubs are crawlable indexes of currently registered firms. Archived
+    # CRDs stay off the sitemap, matching firm profile URLs.
+    slugs = sorted(
+        {
+            (f.get("state") or "").lower() or ("other" if f.get("country") else "")
+            for f in payload["firms"]
+        }
+        - {""}
+    )
+    urls.extend(f"{site}/advisers/{slug}" for slug in slugs)
     if len(urls) > SITEMAP_URL_LIMIT:
         # 50K is the per-file protocol cap; revisit with a sitemap index if the
         # registered-adviser universe ever approaches it (currently ~17K).

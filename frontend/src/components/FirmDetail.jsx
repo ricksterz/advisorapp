@@ -1,7 +1,9 @@
 import { staffOf } from '../benchmarking/factors.js'
 import { percentiler } from '../benchmarking/engine.js'
 import { FIRM_NOT_FOUND_TITLE, NOT_FOUND_DESCRIPTION, usePageMeta } from '../pageMeta.js'
-import { BASE, benchmarkPath, comparePath, diligencePath, legalPath, navigate, reportPath } from '../router.js'
+import { firmDescription, firmSummary, firmTitle, relatedFirms } from '../firmSeo.js'
+import { useFirmGrowth } from '../growth.js'
+import { BASE, advisersPath, benchmarkPath, comparePath, diligencePath, firmPath, legalPath, navigate, reportPath } from '../router.js'
 import WatchButton from './WatchButton.jsx'
 import { DEAL_FLAG_DEFS, useDealFlags } from '../dealFlags.js'
 import { DISCLOSURE_FLAG_DEFS, useAdvisorBios } from '../advisorBios.js'
@@ -482,32 +484,46 @@ const SITE_URL = 'https://open-disclosure.com'
 // navigation (where no document load happens) and for link-preview scrapers
 // that run JS, so both layers are kept deliberately in sync — change the
 // strings here and in gen_static_pages.py together.
-// The page's meta description, with the firm's own numbers. Mirrors
-// description() in etl/firm_prerender.py, which writes it into the served HTML.
-export function firmDescription(firm, archived = false) {
-  const name = firm.business_name || firm.legal_name
-  const segment = firmSegment(firm)
-  const kind = segment ? `${SEGMENT_BY_ID[segment].label.toLowerCase()} with ` : ''
-  const facts = [`${kind}${fmtCompactUsd(firm.aum_total)} in regulatory AUM`]
-  if (firm.employees_total != null) facts.push(`${firm.employees_total.toLocaleString()} employees`)
-  const disclosures = firm.disciplinary_flag_count ?? 0
-  facts.push(`${disclosures} Item 11 yes answer${disclosures === 1 ? '' : 's'}`)
-  const seen = archived && firm.last_seen ? ` Last listed ${firm.last_seen}.` : ''
-  return (
-    `${archived ? 'Archival snapshot. ' : ''}${name} (CRD ${firm.crd}${firm.state ? `, ${firm.state}` : ''}): ${facts.join(', ')}. ` +
-    `Fees, client mix, staffing and growth from SEC Form ADV filings.${seen}`
-  )
-}
+// Re-export so existing tests keep importing the hydrated description from here.
+export { firmDescription }
 
 function useFirmPageMeta(firm, archived = false) {
-  const name = firm ? firm.business_name || firm.legal_name : null
-  const kind = archived ? 'archival Form ADV profile' : 'Form ADV profile'
   usePageMeta({
-    title: firm ? `${name} — ${kind} · Open Disclosure` : FIRM_NOT_FOUND_TITLE,
+    title: firm ? firmTitle(firm, archived) : FIRM_NOT_FOUND_TITLE,
     description: firm ? firmDescription(firm, archived) : NOT_FOUND_DESCRIPTION,
     path: firm ? `firm/${firm.crd}` : null,
     notFound: !firm,
   })
+}
+
+function RelatedList({ heading, firms, moreHref, moreLabel }) {
+  if (!firms.length && !moreHref) return null
+  return (
+    <nav className="detail-card" aria-label={heading}>
+      <h2>{heading}</h2>
+      <ul className="prerender-facts">
+        {firms.map((item) => (
+          <li key={item.crd}>
+            <a href={firmPath(item.crd)} onClick={(e) => navigate(e, firmPath(item.crd))}>
+              {item.business_name || item.legal_name}
+            </a>
+            <span className="detail-note">
+              {' '}
+              CRD {item.crd}
+              {item.aum_total != null ? ` · ${fmtCompactUsd(item.aum_total)}` : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {moreHref && (
+        <p className="detail-note">
+          <a href={moreHref} onClick={(e) => navigate(e, moreHref)}>
+            {moreLabel}
+          </a>
+        </p>
+      )}
+    </nav>
+  )
 }
 
 // "How does this compare?" — live percentile ranks vs same-segment,
@@ -581,6 +597,8 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot, archived = f
   const docs = useFirmDocs(crd)
   const overrides = useWebsiteOverrides()
   const fundTypes = useFundTypes()
+  const growth = useFirmGrowth(crd)
+  const funds = useFirmPrivateFunds(crd)
   useFirmPageMeta(firm, archived)
   const phone = usePhone()
 
@@ -645,8 +663,32 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot, archived = f
 
   const asOf = archived ? firm.last_seen || snapshot : snapshot
 
+  const related = relatedFirms(firm, allFirms)
+  const summary = firmSummary(firm, {
+    archived,
+    growth: growth ?? null,
+    funds: funds ?? null,
+    fundType: fundTypes?.firms?.[String(firm.crd)] ?? null,
+  })
+  const locationLabel = firm.state || firm.country
+
   return (
     <section className="firm-detail">
+      <nav className="prerender-crumbs" aria-label="Breadcrumb">
+        <a href={BASE} onClick={(e) => navigate(e, BASE)}>
+          Open Disclosure
+        </a>
+        {related.hub && (
+          <>
+            {' · '}
+            <a href={advisersPath(related.hub.slug)} onClick={(e) => navigate(e, advisersPath(related.hub.slug))}>
+              {related.hub.label}
+            </a>
+          </>
+        )}
+        {' · '}
+        <span>{firm.business_name || firm.legal_name}</span>
+      </nav>
       <BackLink />
       {archived && <ArchiveBanner crd={firm.crd} />}
 
@@ -707,6 +749,7 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot, archived = f
         {leverage && (
           <p className="detail-headline">{leverageHeadline(leverage, firm.aum_total, fmtCompactUsd)}</p>
         )}
+        <p className="firm-summary">{summary}</p>
         <CompareStrip firm={firm} allFirms={allFirms} />
         {phone && tiles}
         <nav className="firm-tools" aria-label={`Tools for ${firm.business_name || firm.legal_name}`}>
@@ -839,6 +882,15 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot, archived = f
         <Form13fCard crd={firm.crd} firmName={firm.business_name || firm.legal_name} />
         <AdvisorBiosCard crd={firm.crd} />
       </div>
+
+      <RelatedList heading="Similar firms" firms={related.similar} />
+      <RelatedList heading="Firms with similar AUM" firms={related.similarAum} />
+      <RelatedList
+        heading={locationLabel ? `Other advisers in ${locationLabel}` : 'Other advisers'}
+        firms={related.sameLocation}
+        moreHref={related.hub ? advisersPath(related.hub.slug) : null}
+        moreLabel={related.hub?.label}
+      />
 
       <p className="pulse-disclaimer">
         For informational purposes only. Open Disclosure is independent and is not affiliated with,

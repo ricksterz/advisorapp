@@ -23,3 +23,4 @@ def test_sitemap_excludes_archived_firms(tmp_path):
     sitemap = (out / "sitemap.xml").read_text()
     assert "https://open-disclosure.com/firm/105958" in sitemap
     assert "/firm/2993" not in sitemap
+    assert "https://open-disclosure.com/advisers" in sitemap

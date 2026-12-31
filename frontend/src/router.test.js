@@ -18,6 +18,9 @@ describe('matchRoute', () => {
       notFound: false,
     })
     expect(matchRoute('/legal', '')).toMatchObject({ legal: true, notFound: false })
+    expect(matchRoute('/advisers', '')).toMatchObject({ advisers: '', notFound: false })
+    expect(matchRoute('/advisers/ny', '')).toMatchObject({ advisers: 'ny', notFound: false })
+    expect(matchRoute('/advisers/other', '')).toMatchObject({ advisers: 'other', notFound: false })
   })
 
   it('marks unknown paths and unknown pulse sections as not found', () => {
@@ -25,6 +28,7 @@ describe('matchRoute', () => {
     expect(matchRoute('/firm/abc', '').notFound).toBe(true)
     expect(matchRoute('/firm/105958/extra', '').notFound).toBe(true)
     expect(matchRoute('/pulse/nope', '').notFound).toBe(true)
+    expect(matchRoute('/advisers/new-york', '').notFound).toBe(true)
   })
 
   it('keeps an unknown CRD on the firm route so the page can say the firm is missing', () => {
