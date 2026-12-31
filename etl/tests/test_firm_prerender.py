@@ -106,6 +106,40 @@ def test_summary_uses_only_reported_fields_and_varies_with_the_data():
     assert "closed" not in sparse.lower()
 
 
+def _growth_extras(crd, entry, rank_floor=1e8):
+    return {"growth": {"rank_floor": rank_floor, "firms": {str(crd): entry}}}
+
+
+def test_growth_sentence_negative_flat_positive_and_cohort():
+    wealth = {**PATHSTONE, "crd": 7071, "aum_total": 98_000_000}
+    # Negative: fell, and no peer comparison even when a rank is present.
+    fell = fp._growth_sentence(wealth, _growth_extras(7071, {"a10": 0.895, "r10": 7}))
+    assert fell == "Over the last 10 years, regulatory AUM fell 10%."
+    assert "faster than" not in fell and "started above" not in fell
+
+    flat = fp._growth_sentence(wealth, _growth_extras(7071, {"a10": 1.0, "r10": 40}))
+    assert flat == "Over the last 10 years, regulatory AUM was unchanged."
+
+    grew = fp._growth_sentence(PATHSTONE, _growth_extras(151736, {"a10": 3.4, "r10": 81}))
+    assert grew == "Over the last 10 years, regulatory AUM grew 3.4×, faster than 81% of peers."
+
+    slow = fp._growth_sentence(PATHSTONE, _growth_extras(151736, {"a10": 1.12, "r10": 7}))
+    assert slow == "Over the last 10 years, regulatory AUM grew +12%, slower than 93% of peers."
+
+    # Out of cohort: growth is stated, rank comparison is omitted.
+    unranked = fp._growth_sentence(PATHSTONE, _growth_extras(151736, {"a10": 1.5}))
+    assert unranked == "Over the last 10 years, regulatory AUM grew +50%."
+    assert "peers" not in unranked
+
+    archived = fp.summary(
+        {"crd": 7071, "legal_name": "GARRETT NAGLE", "aum_total": 98_000_000, "state": "MA", "last_seen": "2026-09-10"},
+        _growth_extras(7071, {"a10": 0.895, "r10": 7}),
+        archived=True,
+    )
+    assert "regulatory AUM fell 10%." in archived
+    assert "faster than" not in archived
+
+
 def test_money_and_multiples_match_the_frontend_formatters():
     assert [fp.fmt_usd(v) for v in (2.4e12, 1.5e10, 5.78e8, 4.2e9, 3.1e6, 950)] == [
         "$2.4T", "$15B", "$578M", "$4.2B", "$3.1M", "$950",
@@ -136,7 +170,7 @@ def test_body_summarizes_the_filing():
     assert "Item 11 yes answers" in out
     assert "not a count of events" in out
     assert "Disciplinary disclosures" not in out
-    assert "faster than 99% of wealth managers that started above $100M" in out  # capped at 99
+    assert "faster than 99% of peers" in out  # capped at 99
     assert "1,200 positions worth $9.5B. Largest: APPLE INC, MICROSOFT CORP." in out
     assert "adviserinfo.sec.gov/firm/summary/151736" in out
     assert "not a finding of wrongdoing" in out and 'href="/legal"' in out
