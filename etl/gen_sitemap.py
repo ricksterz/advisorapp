@@ -16,6 +16,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from etl.firm_links import LinkIndex, enrich_cities
+
 SITEMAP_URL_LIMIT = 50_000  # protocol cap per sitemap file
 
 
@@ -43,16 +45,11 @@ def generate(data_path: Path, site: str, out_dir: Path) -> int:
     urls = [f"{site}/{p}".rstrip("/") + ("/" if not p else "") for p in static_pages] + [
         f"{site}/firm/{f['crd']}" for f in payload["firms"]
     ]
-    # State hubs are crawlable indexes of currently registered firms. Archived
-    # CRDs stay off the sitemap, matching firm profile URLs.
-    slugs = sorted(
-        {
-            (f.get("state") or "").lower() or ("other" if f.get("country") else "")
-            for f in payload["firms"]
-        }
-        - {""}
-    )
-    urls.extend(f"{site}/advisers/{slug}" for slug in slugs)
+    # State, city and AUM hubs, including paginated lists. Archived CRDs stay
+    # off the sitemap, matching firm profile URLs.
+    firms = payload["firms"]
+    enrich_cities(firms, Path(__file__).resolve().parent.parent / "frontend" / "data" / "advisors.json")
+    urls.extend(f"{site}{path}" for path in LinkIndex(firms).sitemap_paths() if path != "/advisers")
     if len(urls) > SITEMAP_URL_LIMIT:
         # 50K is the per-file protocol cap; revisit with a sitemap index if the
         # registered-adviser universe ever approaches it (currently ~17K).

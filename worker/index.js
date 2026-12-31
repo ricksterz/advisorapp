@@ -168,14 +168,16 @@ function firmName(firm) {
 /** Unique crawler HTML for an archived CRD whose prerendered file is missing. */
 export function archivedFirmHtml(shell, firm, site = 'https://open-disclosure.com') {
   const name = firmName(firm)
-  const title = `${name} (CRD ${firm.crd}): archival AUM & disclosures | Open Disclosure`
+  const loc = firm.city && firm.state ? `${firm.city}, ${firm.state}` : firm.city || firm.state || firm.country
+  const ident = loc ? `CRD ${firm.crd}, ${loc}` : `CRD ${firm.crd}`
+  const title = `${name} (${ident}): archival AUM & disclosures | Open Disclosure`
   const bits = []
   if (firm.aum_total != null) bits.push(`${fmtUsd(firm.aum_total)} AUM`)
   if (firm.employees_advisory != null) bits.push(`${firm.employees_advisory} advisers`)
   if (firm.disciplinary_flag_count != null) bits.push(`${firm.disciplinary_flag_count} Item 11 yes`)
-  const loc = firm.state || firm.country
+  const place = firm.state || firm.country
   const description = clip(
-    `Archival: ${name} (CRD ${firm.crd}): ${bits.join(', ') || 'Form ADV profile'}.${loc ? ` ${loc}.` : ''}${
+    `Archival: ${name} (CRD ${firm.crd}): ${bits.join(', ') || 'Form ADV profile'}.${place ? ` ${place}.` : ''}${
       firm.last_seen ? ` Last listed ${firm.last_seen}.` : ''
     }`,
   )

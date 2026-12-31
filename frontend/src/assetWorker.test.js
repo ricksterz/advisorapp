@@ -168,7 +168,7 @@ describe('asset worker', () => {
     expect(res.status).toBe(200)
     const html = await res.text()
     expect(html).toContain('id="root"')
-    expect(html).toContain('H.M. PAYSON (CRD 2993): archival AUM')
+    expect(html).toContain('H.M. PAYSON (CRD 2993, FL): archival AUM')
     expect(html).toContain('https://open-disclosure.com/firm/2993')
     expect(html).toContain('Last-known regulatory AUM is $9.1B')
     expect(html).not.toContain('href="https://open-disclosure.com/"')

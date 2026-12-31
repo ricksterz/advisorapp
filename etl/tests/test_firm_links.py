@@ -46,7 +46,10 @@ def test_related_links_stay_inside_the_known_crd_set():
 def test_hub_pages_list_only_active_firms():
     firms = [_firm(1, state="NY"), _firm(2, state="CA"), _firm(3, state=None, country="Canada")]
     archived = [_firm(2993, state="NY")]
-    pages = {page["slug"]: page for page in LinkIndex(firms, archived).hub_pages()}
+    pages = {page["slug"]: page for page in LinkIndex(firms, archived).hub_pages() if page["page"] == 1}
     assert set(pages) == {"ca", "ny", "other"}
     assert [f["crd"] for f in pages["ny"]["firms"]] == [1]
     assert [f["crd"] for f in pages["other"]["firms"]] == [3]
+    paths = LinkIndex(firms, archived).sitemap_paths()
+    assert "/advisers" in paths and "/advisers/ny" in paths
+    assert any(path.startswith("/advisers/aum/") for path in paths)

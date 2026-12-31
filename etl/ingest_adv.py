@@ -43,7 +43,8 @@ FIRM_COLUMNS: dict[str, list[str]] = {
     "sec_number": ["1D", "SECNB"],
     "legal_name": ["1A", "FIRMLEGALNAME", "LEGALNAME"],
     "business_name": ["1B1", "1B", "BUSINESSNAME"],
-    # Item 1.F: principal office address (state and country; needed for region cohorts)
+    # Item 1.F: principal office address (city, state and country)
+    "city": ["1F1-CITY", "1F-CITY", "MAINOFFICECITY"],
     "state": ["1F1-STATE", "1F-STATE", "MAINOFFICESTATE"],
     "country": ["1F1-COUNTRY", "1F-COUNTRY", "MAINOFFICECOUNTRY"],
     # Item 1.I: firm website (social-media addresses are filtered out)
@@ -117,6 +118,15 @@ PCT_RANGE_MIDPOINTS = {
 
 def normalize_header(header: str) -> str:
     return re.sub(r"\s+", "", header).upper()
+
+
+def _title_city(value) -> str | None:
+    text = (value or "").strip()
+    if not text:
+        return None
+    if text != text.upper():
+        return text
+    return re.sub(r"[A-Za-z]+", lambda m: m.group(0).capitalize(), text.lower())
 
 
 def to_number(value) -> float | None:
@@ -442,7 +452,8 @@ def read_firm_feed(path: Path) -> pd.DataFrame:
                 "legal_name": legal_name,
                 "business_name": info.get("BusNm"),
                 "filing_date": attrs("Filing").get("Dt"),
-                # Item 1.F principal office state; None for non-US / missing
+                # Item 1.F principal office city and state; None for missing
+                "city": _title_city(attrs("MainAddr").get("City")),
                 "state": (attrs("MainAddr").get("State") or "").strip().upper() or None,
                 # Item 1.F principal office country, as filed (e.g. "United
                 # States", "Cayman Islands") — present on every firm, unlike
@@ -563,6 +574,8 @@ def extract_firms(raw: pd.DataFrame) -> pd.DataFrame:
             firms[field] = col.map(pct_range_midpoint)
         else:
             firms[field] = col.str.strip()
+    if "city" in firms:
+        firms["city"] = firms["city"].map(lambda v: _title_city(v) if isinstance(v, str) else None)
 
     # Item 11: count Y answers across all disciplinary sub-item columns.
     disciplinary_cols = [

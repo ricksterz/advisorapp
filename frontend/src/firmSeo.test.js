@@ -22,7 +22,7 @@ const PATHSTONE = {
 
 describe('firm SEO strings', () => {
   it('matches the title and description etl/firm_prerender.py writes', () => {
-    expect(firmTitle(PATHSTONE)).toBe('PATHSTONE (CRD 151736): AUM, Fees & Disclosures | Open Disclosure')
+    expect(firmTitle(PATHSTONE)).toBe('PATHSTONE (CRD 151736, NJ): AUM, Fees & Disclosures | Open Disclosure')
     const desc = firmDescription(PATHSTONE)
     expect(desc.startsWith('PATHSTONE (CRD 151736): $110B AUM, 704 employees, 1 Item 11 yes')).toBe(true)
     expect(desc.length).toBeLessThanOrEqual(155)
@@ -40,7 +40,7 @@ describe('firm SEO strings', () => {
       disciplinary_flag_count: 0,
       last_seen: '2026-09-10',
     }
-    expect(firmTitle(firm, true)).toBe('H.M. PAYSON (CRD 2993): archival AUM & disclosures | Open Disclosure')
+    expect(firmTitle(firm, true)).toBe('H.M. PAYSON (CRD 2993, FL): archival AUM & disclosures | Open Disclosure')
     const desc = firmDescription(firm, true)
     expect(desc.startsWith('Archival: H.M. PAYSON (CRD 2993):')).toBe(true)
     expect(desc).toContain('$9.1B AUM')

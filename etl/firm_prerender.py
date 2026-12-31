@@ -174,12 +174,25 @@ def _holdings(firm: dict, extras: dict) -> tuple[str, list[str]] | None:
     return (lead, [h["issuer"] for h in filer.get("top", [])[:TOP_HOLDINGS]])
 
 
+def location_phrase(firm: dict) -> str | None:
+    city = (firm.get("city") or "").strip() or None
+    state = firm.get("state")
+    country = firm.get("country")
+    if city and state:
+        return f"{city}, {state}"
+    if city:
+        return city
+    return state or country
+
+
 def title(firm: dict, archived: bool = False) -> str:
     """Unique document title. Mirrors firmTitle in frontend/src/firmSeo.js."""
     name = name_of(firm)
+    loc = location_phrase(firm)
+    ident = f"CRD {firm['crd']}, {loc}" if loc else f"CRD {firm['crd']}"
     if archived:
-        return f"{name} (CRD {firm['crd']}): archival AUM & disclosures | Open Disclosure"
-    return f"{name} (CRD {firm['crd']}): AUM, Fees & Disclosures | Open Disclosure"
+        return f"{name} ({ident}): archival AUM & disclosures | Open Disclosure"
+    return f"{name} ({ident}): AUM, Fees & Disclosures | Open Disclosure"
 
 
 def _clip(text: str, limit: int = 155) -> str:
@@ -195,7 +208,7 @@ def description(firm: dict, archived: bool = False) -> str:
     Mirrors firmDescription in frontend/src/firmSeo.js.
     """
     name = name_of(firm)
-    loc = firm.get("state") or firm.get("country")
+    loc = location_phrase(firm)
     bits = []
     if firm.get("aum_total") is not None:
         bits.append(f"{fmt_usd(firm['aum_total'])} AUM")
@@ -281,11 +294,7 @@ def summary(firm: dict, extras: dict | None = None, archived: bool = False) -> s
     extras = extras or {}
     name = name_of(firm)
     crd = firm["crd"]
-    loc = None
-    if firm.get("state"):
-        loc = firm["state"]
-    elif firm.get("country"):
-        loc = firm["country"]
+    loc = location_phrase(firm)
     seg = segment(firm)
     sentences = []
 
@@ -491,22 +500,30 @@ def _related_list(heading: str, items: list[dict], extra_href: str | None = None
 def related_html(firm: dict, related: dict | None) -> str:
     if not related:
         return ""
-    loc = None
-    if firm.get("state"):
-        loc = firm["state"]
-    elif firm.get("country"):
-        loc = firm["country"]
+    loc = location_phrase(firm)
     hub = related.get("hub") or {}
+    city_hub = related.get("city_hub") or {}
     blocks = [
         _related_list("Similar firms", related.get("similar") or []),
         _related_list("Firms with similar AUM", related.get("similar_aum") or []),
         _related_list(
-            f"Other advisers in {loc}" if loc else "Other advisers",
+            f"Other advisers in {firm['city']}" if firm.get("city") else "Nearby advisers",
+            related.get("same_city") or [],
+            city_hub.get("path"),
+            city_hub.get("label"),
+        ),
+        _related_list(
+            f"Other advisers in {firm.get('state') or loc}" if (firm.get("state") or loc) else "Other advisers",
             related.get("same_location") or [],
             hub.get("path"),
             hub.get("label"),
         ),
     ]
+    aum_hub = related.get("aum_hub") or {}
+    if aum_hub.get("path"):
+        blocks.append(
+            f'<p class="detail-note"><a href="{esc(aum_hub["path"])}">{esc(aum_hub["label"])}</a></p>'
+        )
     return "".join(blocks)
 
 
@@ -527,10 +544,9 @@ def body(firm: dict, extras: dict, archived: bool = False, related: dict | None 
     if firm.get("business_name") and firm.get("legal_name") and firm["business_name"] != firm["legal_name"]:
         sub.append(firm["legal_name"])
     sub.append(f"CRD {crd}")
-    if firm.get("state"):
-        sub.append(firm["state"])
-    elif firm.get("country"):
-        sub.append(firm["country"])
+    loc = location_phrase(firm)
+    if loc:
+        sub.append(loc)
 
     seg = segment(firm)
     tags = []

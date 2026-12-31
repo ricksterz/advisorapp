@@ -60,6 +60,7 @@ def test_read_firm_feed(tmp_path):
 
     crest = firms.set_index("crd").loc[900001]
     assert crest["legal_name"] == "CREST FEED ADVISORS LLC"
+    assert crest["city"] == "New York"  # Item 1.F via MainAddr@City
     assert crest["state"] == "NY"  # Item 1.F via MainAddr@State
     assert crest["country"] == "United States"  # Item 1.F via MainAddr@Cntry
     # Item 1.I: the firm's own site wins even when socials are listed first

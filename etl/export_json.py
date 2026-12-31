@@ -31,6 +31,7 @@ EXPORT_COLUMNS = [
     "crd",
     "legal_name",
     "business_name",
+    "city",
     "state",
     "country",
     "website_url",

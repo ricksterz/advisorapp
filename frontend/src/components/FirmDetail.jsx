@@ -725,7 +725,7 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot, archived = f
             <>{firm.legal_name} · </>
           )}
           CRD {firm.crd}
-          {firm.state && <> · {firm.state}</>}
+          {(firm.city || firm.state) && <> · {[firm.city, firm.state].filter(Boolean).join(', ')}</>}
           {asOf && (
             <>
               {' '}· <span title={archived ? 'Last SEC snapshot that still listed this firm' : 'Date of the SEC bulk data this page is built from'}>
@@ -886,11 +886,24 @@ export default function FirmDetail({ firm, crd, allFirms, snapshot, archived = f
       <RelatedList heading="Similar firms" firms={related.similar} />
       <RelatedList heading="Firms with similar AUM" firms={related.similarAum} />
       <RelatedList
+        heading={firm.city ? `Other advisers in ${firm.city}` : 'Nearby advisers'}
+        firms={related.sameCity}
+        moreHref={related.cityHub ? advisersPath(related.cityHub.slug) : null}
+        moreLabel={related.cityHub?.label}
+      />
+      <RelatedList
         heading={locationLabel ? `Other advisers in ${locationLabel}` : 'Other advisers'}
         firms={related.sameLocation}
         moreHref={related.hub ? advisersPath(related.hub.slug) : null}
         moreLabel={related.hub?.label}
       />
+      {related.aumHub && (
+        <p className="detail-note">
+          <a href={advisersPath(related.aumHub.slug)} onClick={(e) => navigate(e, advisersPath(related.aumHub.slug))}>
+            {related.aumHub.label}
+          </a>
+        </p>
+      )}
 
       <p className="pulse-disclaimer">
         For informational purposes only. Open Disclosure is independent and is not affiliated with,

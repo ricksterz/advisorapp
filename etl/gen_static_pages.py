@@ -39,7 +39,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from etl import firm_prerender
-from etl.firm_links import LinkIndex, hub_path
+from etl.firm_links import AUM_BANDS, LinkIndex, enrich_cities
 
 # Workers Static Assets caps a version at 20,000 files on the Free plan
 # (100,000 on Paid). One file per firm puts the site within a few thousand of
@@ -261,50 +261,157 @@ def _hub_firm_items(firms: list[dict]) -> str:
     )
 
 
-def render_advisers_index(template: str, site: str, hubs: list[dict], firm_count: int) -> str:
-    title = "Investment advisers by state · Open Disclosure"
+def _hub_index_items(pages: list[dict]) -> str:
+    first = [page for page in pages if page["page"] == 1]
+    return "".join(
+        f'<li><a href="{firm_prerender.esc(page["path"])}">{firm_prerender.esc(page["hub_title"])}</a>'
+        f' <span class="detail-note">{page["total"]:,} firms</span></li>'
+        for page in first
+    )
+
+
+def render_advisers_index(
+    template: str,
+    site: str,
+    state_pages: list[dict],
+    city_pages: list[dict],
+    aum_pages: list[dict],
+    firm_count: int,
+) -> str:
+    title = "Investment advisers by state, city and AUM · Open Disclosure"
     description = (
         f"Browse {firm_count:,} SEC-registered investment advisers by principal-office state, "
-        "from public Form ADV filings."
+        "city and AUM band, from public Form ADV filings."
     )
     page = render(template, title=title, description=description, canonical=f"{site}/advisers")
-    items = "".join(
-        f'<li><a href="{firm_prerender.esc(hub_path(hub["slug"]))}">{firm_prerender.esc(hub["title"])}</a>'
-        f' <span class="detail-note">{len(hub["firms"]):,} firms</span></li>'
-        for hub in hubs
-    )
     body = (
         '<div id="prerender"><main class="shell"><section class="firm-detail">'
         '<nav class="prerender-crumbs" aria-label="Breadcrumb"><a href="/">Open Disclosure</a> · '
-        "<span>Advisers by state</span></nav>"
-        "<h1>Investment advisers by state</h1>"
+        "<span>Advisers</span></nav>"
+        "<h1>Investment advisers by state, city and AUM</h1>"
         f'<p class="firm-summary">{firm_count:,} SEC-registered investment advisers, grouped by the '
-        "principal-office state or country on Form ADV. Each state page links to the firm profiles.</p>"
-        f'<ul class="prerender-facts">{items}</ul>'
+        "principal-office state or country on Form ADV, by city where enough firms share one, and by "
+        "regulatory AUM band. Each hub links to the firm profiles.</p>"
+        "<h2>By state</h2>"
+        f'<ul class="prerender-facts">{_hub_index_items(state_pages)}</ul>'
+        "<h2>By AUM band</h2>"
+        f'<ul class="prerender-facts">{_hub_index_items(aum_pages)}</ul>'
+        + (
+            "<h2>By city</h2>"
+            f'<ul class="prerender-facts">{_hub_index_items(city_pages)}</ul>'
+            if city_pages
+            else ""
+        )
+        + "</section></main></div>"
+    )
+    return page.replace(ROOT_DIV, ROOT_DIV + body, 1)
+
+
+def _pager(hub: dict) -> str:
+    if hub["pages"] <= 1:
+        return ""
+    links = []
+    for page in range(1, hub["pages"] + 1):
+        path = hub["base"] if page == 1 else f"{hub['base']}/page/{page}"
+        if page == hub["page"]:
+            links.append(f"<span>Page {page}</span>")
+        else:
+            links.append(f'<a href="{firm_prerender.esc(path)}">Page {page}</a>')
+    return f'<p class="detail-note">{" · ".join(links)}</p>'
+
+
+def render_advisers_hub(template: str, site: str, hub: dict) -> str:
+    n = hub["total"]
+    shown = len(hub["firms"])
+    aum = sum(firm.get("aum_total") or 0 for firm in hub["firms"])
+    title = f"{hub['title']} · Open Disclosure"
+    if hub["kind"] == "aum":
+        description = firm_prerender._clip(
+            f"{n:,} SEC-registered advisers with {hub['location']} in regulatory AUM."
+        )
+        lead = (
+            f"{n:,} SEC-registered investment adviser{'s' if n != 1 else ''} report "
+            f"{firm_prerender.esc(hub['location'])} in regulatory AUM."
+        )
+    else:
+        description = firm_prerender._clip(
+            f"{n:,} SEC-registered advisers in {hub['location']}, with {firm_prerender.fmt_usd(aum)} "
+            "combined regulatory AUM on this page."
+        )
+        lead = (
+            f"{n:,} SEC-registered investment adviser{'s' if n != 1 else ''} "
+            f"list a principal office in {firm_prerender.esc(hub['location'])}."
+        )
+    canonical = f"{site}{hub['path']}"
+    page = render(template, title=title, description=description, canonical=canonical)
+    body = (
+        '<div id="prerender"><main class="shell"><section class="firm-detail">'
+        '<nav class="prerender-crumbs" aria-label="Breadcrumb"><a href="/">Open Disclosure</a> · '
+        '<a href="/advisers">Advisers</a> · '
+        f'<span>{firm_prerender.esc(hub["hub_title"])}</span></nav>'
+        f'<h1>{firm_prerender.esc(hub["title"])}</h1>'
+        f'<p class="firm-summary">{lead} This page lists {shown:,} of them. '
+        "Figures come from public Form ADV filings.</p>"
+        f"{_pager(hub)}"
+        f'<ul class="prerender-facts">{_hub_firm_items(hub["firms"])}</ul>'
+        f"{_pager(hub)}"
         "</section></main></div>"
     )
     return page.replace(ROOT_DIV, ROOT_DIV + body, 1)
 
 
-def render_advisers_hub(template: str, site: str, hub: dict) -> str:
-    n = len(hub["firms"])
-    aum = sum(firm.get("aum_total") or 0 for firm in hub["firms"])
-    title = f"{hub['title']} · Open Disclosure"
-    description = firm_prerender._clip(
-        f"{n:,} SEC-registered advisers in {hub['location']}, with {firm_prerender.fmt_usd(aum)} combined regulatory AUM."
+def _write_hub(out_dir: Path, hub: dict, html: str) -> None:
+    dest = out_dir / f"{hub['path'].lstrip('/')}.html"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(html)
+
+
+def crawl_nav(links: LinkIndex) -> str:
+    states = "".join(
+        f'<li><a href="{firm_prerender.esc(page["path"])}">{firm_prerender.esc(page["hub_title"])}</a></li>'
+        for page in links.hub_pages()
+        if page["page"] == 1
     )
-    canonical = f"{site}{hub_path(hub['slug'])}"
-    page = render(template, title=title, description=description, canonical=canonical)
+    bands = "".join(
+        f'<li><a href="/advisers/aum/{slug}">{firm_prerender.esc(label)} AUM</a></li>'
+        for slug, label, *_ in AUM_BANDS
+        if slug in links.aum_hubs
+    )
+    firms = "".join(
+        f'<li><a href="/firm/{int(firm["crd"])}">{firm_prerender.esc(firm_prerender.name_of(firm))}</a></li>'
+        for firm in links.featured_firms()
+    )
+    return (
+        '<nav class="detail-card" aria-label="Browse advisers">'
+        '<h2>Browse advisers</h2>'
+        '<p class="detail-note"><a href="/advisers">All advisers by state, city and AUM</a></p>'
+        f'<h3>By state</h3><ul class="prerender-facts">{states}</ul>'
+        f'<h3>By AUM</h3><ul class="prerender-facts">{bands}</ul>'
+        f'<h3>Largest firms</h3><ul class="prerender-facts">{firms}</ul>'
+        "</nav>"
+    )
+
+
+def render_home(template: str, links: LinkIndex, firm_count: int) -> str:
     body = (
         '<div id="prerender"><main class="shell"><section class="firm-detail">'
-        '<nav class="prerender-crumbs" aria-label="Breadcrumb"><a href="/">Open Disclosure</a> · '
-        '<a href="/advisers">Advisers by state</a> · '
-        f'<span>{firm_prerender.esc(hub["title"])}</span></nav>'
-        f'<h1>{firm_prerender.esc(hub["title"])}</h1>'
-        f'<p class="firm-summary">{n:,} SEC-registered investment adviser{"s" if n != 1 else ""} '
-        f'list a principal office in {firm_prerender.esc(hub["location"])}. Combined regulatory AUM is '
-        f"{firm_prerender.fmt_usd(aum)}. Figures come from public Form ADV filings.</p>"
-        f'<ul class="prerender-facts">{_hub_firm_items(hub["firms"])}</ul>'
+        "<h1>Know who manages your wealth.</h1>"
+        f'<p class="firm-summary">Independent due diligence on {firm_count:,} SEC-registered '
+        "investment advisers, from public Form ADV filings. Every firm profile is linked from the "
+        "state, city and AUM hubs below.</p>"
+        f"{crawl_nav(links)}"
+        "</section></main></div>"
+    )
+    return template.replace(ROOT_DIV, ROOT_DIV + body, 1)
+
+
+def render_pulse_crawl(page: str, links: LinkIndex) -> str:
+    body = (
+        '<div id="prerender"><main class="shell"><section class="firm-detail">'
+        "<h1>Industry Pulse</h1>"
+        '<p class="firm-summary">Industry-wide statistics for SEC-registered investment advisers. '
+        'Open a firm profile from the hubs below, or start at <a href="/advisers">advisers by state, city and AUM</a>.</p>'
+        f"{crawl_nav(links)}"
         "</section></main></div>"
     )
     return page.replace(ROOT_DIV, ROOT_DIV + body, 1)
@@ -376,6 +483,8 @@ def generate(
     payload = json.loads(data_path.read_text())
     firms = payload["firms"]
     extras = firm_prerender.load_extras(extras_dir) if extras_dir else {}
+    advisors_path = Path(__file__).resolve().parent.parent / "frontend" / "data" / "advisors.json"
+    enrich_cities(firms, advisors_path)
     written = 0
 
     firm_dir = out_dir / "firm"
@@ -402,14 +511,18 @@ def generate(
         (firm_dir / f"{firm['crd']}.html").write_text(page)
         written += 1
 
-    hubs = links.hub_pages()
-    (out_dir / "advisers.html").write_text(render_advisers_index(template, site, hubs, len(firms)))
+    state_pages = links.hub_pages()
+    city_pages = links.city_pages()
+    aum_pages = links.aum_pages()
+    (out_dir / "advisers.html").write_text(
+        render_advisers_index(template, site, state_pages, city_pages, aum_pages, len(firms))
+    )
     written += 1
-    advisers_dir = out_dir / "advisers"
-    advisers_dir.mkdir(parents=True, exist_ok=True)
-    for hub in hubs:
-        (advisers_dir / f"{hub['slug']}.html").write_text(render_advisers_hub(template, site, hub))
+    for hub in [*state_pages, *city_pages, *aum_pages]:
+        _write_hub(out_dir, hub, render_advisers_hub(template, site, hub))
         written += 1
+
+    (out_dir / "index.html").write_text(render_home(template, links, len(firms)))
 
     # The disclaimer page: its own canonical and a description that says what it is.
     legal = render(
@@ -447,7 +560,7 @@ def generate(
         )
         dest = out_dir / f"{path}.html"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(page)
+        dest.write_text(render_pulse_crawl(page, links))
         written += 1
 
     # Unknown URLs, including a CRD that is neither listed nor archived, are

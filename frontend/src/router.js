@@ -29,7 +29,10 @@ export function go(path, { replace = false } = {}) {
 }
 
 export const pulsePath = (section = '') => `${BASE}pulse${section ? `/${section}` : ''}`
-export const advisersPath = (slug = '') => `${BASE}advisers${slug ? `/${slug}` : ''}`
+export const advisersPath = (slug = '', page = 1) => {
+  const path = `${BASE}advisers${slug ? `/${slug}` : ''}`
+  return page > 1 ? `${path}/page/${page}` : path
+}
 
 export const legalPath = () => `${BASE}legal`
 
@@ -79,6 +82,7 @@ const EMPTY_ROUTE = {
   page: null,
   benchmarkCrd: null,
   advisers: null,
+  advisersPage: 1,
   notFound: false,
 }
 
@@ -115,8 +119,11 @@ export function matchRoute(pathname, search = '', base = BASE) {
   if (/^watchlist\/?$/.test(rel)) return { ...EMPTY_ROUTE, page: 'watchlist' }
   if (/^fees\/?$/.test(rel)) return { ...EMPTY_ROUTE, page: 'fees' }
   if (/^benchmark\/?$/.test(rel)) return { ...EMPTY_ROUTE, page: 'benchmark', benchmarkCrd: digits(params.get('firm')) }
-  const advisers = rel.match(/^advisers(?:\/([a-z]{2}|other))?\/?$/)
-  if (advisers) return { ...EMPTY_ROUTE, advisers: advisers[1] ?? '' }
+  const advisers = rel.match(/^advisers(?:\/(?:(city|aum)\/([a-z0-9-]+)|([a-z]{2}|other))(?:\/page\/(\d+))?)?\/?$/)
+  if (advisers) {
+    const slug = advisers[1] ? `${advisers[1]}/${advisers[2]}` : (advisers[3] ?? '')
+    return { ...EMPTY_ROUTE, advisers: slug, advisersPage: advisers[4] ? Number(advisers[4]) : 1 }
+  }
   if (rel === '' || rel === 'index.html') return { ...EMPTY_ROUTE }
   return { ...EMPTY_ROUTE, notFound: true }
 }
@@ -143,7 +150,7 @@ export function useRoute() {
   }, [])
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [route.firmCrd, route.firmView, route.pulse, route.compare == null, route.legal, route.page, route.advisers, route.notFound])
+  }, [route.firmCrd, route.firmView, route.pulse, route.compare == null, route.legal, route.page, route.advisers, route.advisersPage, route.notFound])
   return route
 }
 

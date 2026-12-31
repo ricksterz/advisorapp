@@ -21,6 +21,9 @@ describe('matchRoute', () => {
     expect(matchRoute('/advisers', '')).toMatchObject({ advisers: '', notFound: false })
     expect(matchRoute('/advisers/ny', '')).toMatchObject({ advisers: 'ny', notFound: false })
     expect(matchRoute('/advisers/other', '')).toMatchObject({ advisers: 'other', notFound: false })
+    expect(matchRoute('/advisers/ny/page/2', '')).toMatchObject({ advisers: 'ny', advisersPage: 2, notFound: false })
+    expect(matchRoute('/advisers/city/new-york-ny', '')).toMatchObject({ advisers: 'city/new-york-ny', notFound: false })
+    expect(matchRoute('/advisers/aum/25b-plus', '')).toMatchObject({ advisers: 'aum/25b-plus', notFound: false })
   })
 
   it('marks unknown paths and unknown pulse sections as not found', () => {

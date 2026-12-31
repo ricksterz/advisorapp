@@ -298,7 +298,7 @@ const PULSE_TITLES = {
 
 export default function App() {
   const [theme, setTheme] = useTheme()
-  const { firmCrd, firmView, pulse, compare, legal, page, benchmarkCrd, advisers, notFound } = useRoute()
+  const { firmCrd, firmView, pulse, compare, legal, page, benchmarkCrd, advisers, advisersPage, notFound } = useRoute()
   const watchlist = useWatchlist()
   const watchCount = Object.keys(watchlist.firms).length
 
@@ -624,7 +624,7 @@ export default function App() {
       ) : advisers != null ? (
         <main className="shell">
           {error && <div className="state error">{error}</div>}
-          <AdvisersHub slug={advisers || null} allFirms={data?.firms} />
+          <AdvisersHub slug={advisers || null} page={advisersPage} allFirms={data?.firms} />
         </main>
       ) : firmCrd != null ? (
         <main className="shell">

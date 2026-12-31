@@ -50,7 +50,7 @@ EXTRAS = {
 
 def test_title_and_description_match_the_frontend():
     # Same text as frontend/src/firmSeo.test.js.
-    assert fp.title(PATHSTONE) == "PATHSTONE (CRD 151736): AUM, Fees & Disclosures | Open Disclosure"
+    assert fp.title(PATHSTONE) == "PATHSTONE (CRD 151736, NJ): AUM, Fees & Disclosures | Open Disclosure"
     desc = fp.description(PATHSTONE)
     assert desc.startswith("PATHSTONE (CRD 151736): $110B AUM, 704 employees, 1 Item 11 yes")
     assert len(desc) <= 155
@@ -69,7 +69,7 @@ def test_archived_title_description_and_banner():
         "last_seen": "2026-09-10",
     }
     assert fp.title(firm, archived=True) == (
-        "H.M. PAYSON (CRD 2993): archival AUM & disclosures | Open Disclosure"
+        "H.M. PAYSON (CRD 2993, FL): archival AUM & disclosures | Open Disclosure"
     )
     desc = fp.description(firm, archived=True)
     assert desc.startswith("Archival: H.M. PAYSON (CRD 2993):")

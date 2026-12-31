@@ -41,10 +41,19 @@ export function nameOf(firm) {
   return firm.business_name || firm.legal_name || `CRD ${firm.crd}`
 }
 
+export function locationPhrase(firm) {
+  const city = (firm.city || '').trim() || null
+  if (city && firm.state) return `${city}, ${firm.state}`
+  if (city) return city
+  return firm.state || firm.country || null
+}
+
 export function firmTitle(firm, archived = false) {
   const name = nameOf(firm)
-  if (archived) return `${name} (CRD ${firm.crd}): archival AUM & disclosures | Open Disclosure`
-  return `${name} (CRD ${firm.crd}): AUM, Fees & Disclosures | Open Disclosure`
+  const loc = locationPhrase(firm)
+  const ident = loc ? `CRD ${firm.crd}, ${loc}` : `CRD ${firm.crd}`
+  if (archived) return `${name} (${ident}): archival AUM & disclosures | Open Disclosure`
+  return `${name} (${ident}): AUM, Fees & Disclosures | Open Disclosure`
 }
 
 function clip(text, limit = 155) {
@@ -63,7 +72,7 @@ function feeLabels(firm) {
 
 export function firmDescription(firm, archived = false) {
   const name = nameOf(firm)
-  const loc = firm.state || firm.country
+  const loc = locationPhrase(firm)
   const bits = []
   if (firm.aum_total != null) bits.push(`${fmtCompactUsd(firm.aum_total)} AUM`)
   if (firm.employees_total != null) bits.push(`${fmtCount(firm.employees_total)} employees`)
@@ -136,7 +145,7 @@ function custodians(funds) {
 
 export function firmSummary(firm, { archived = false, growth = null, funds = null, fundType = null } = {}) {
   const name = nameOf(firm)
-  const loc = firm.state || firm.country
+  const loc = locationPhrase(firm)
   const seg = firmSegment(firm)
   const sentences = []
 
@@ -257,6 +266,9 @@ export function relatedFirms(firm, allFirms) {
   const sameLocation = byAum(
     active.filter((item) => (firm.state ? item.state === firm.state : firm.country && !item.state && item.country === firm.country)),
   )
+  const sameCityPool = firm.city
+    ? byAum(active.filter((item) => item.city === firm.city && item.state === firm.state))
+    : []
 
   const similar = inActive
     ? nearest(sameSegment, crd, SIMILAR_LIMIT, exclude)
@@ -268,6 +280,13 @@ export function relatedFirms(firm, allFirms) {
     : nearestToAum(withAum, firm.aum_total, crd, SIMILAR_AUM_LIMIT, exclude)
   similarAum.forEach((item) => exclude.add(Number(item.crd)))
 
+  const sameCity = firm.city
+    ? (inActive
+      ? nearest(sameCityPool, crd, 6, exclude)
+      : nearestToAum(sameCityPool, firm.aum_total, crd, 6, exclude))
+    : []
+  sameCity.forEach((item) => exclude.add(Number(item.crd)))
+
   let same = inActive
     ? nearest(sameLocation, crd, STATE_LIMIT, exclude)
     : nearestToAum(sameLocation, firm.aum_total, crd, STATE_LIMIT, exclude)
@@ -276,9 +295,23 @@ export function relatedFirms(firm, allFirms) {
   }
 
   const slug = firm.state ? firm.state.toLowerCase() : firm.country ? 'other' : null
+  const cityCount = sameCityPool.length
+  const cityHubSlug = firm.city && cityCount >= 10
+    ? `city/${`${firm.city}-${firm.state || 'xx'}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+    : null
+  const aum = firm.aum_total
+  const bands = [
+    ['under-250m', 'under $250M', 0, 2.5e8],
+    ['250m-1b', '$250M–$1B', 2.5e8, 1e9],
+    ['1b-5b', '$1B–$5B', 1e9, 5e9],
+    ['5b-25b', '$5B–$25B', 5e9, 2.5e10],
+    ['25b-plus', '$25B+', 2.5e10, Infinity],
+  ]
+  const band = aum == null ? null : bands.find(([, , low, high]) => aum >= low && aum < high)
   return {
     similar,
     similarAum,
+    sameCity,
     sameLocation: same,
     hub: slug
       ? {
@@ -286,6 +319,12 @@ export function relatedFirms(firm, allFirms) {
           path: `advisers/${slug}`,
           label: firm.state ? `Advisers in ${STATE_NAMES[firm.state] || firm.state}` : 'Advisers outside the United States',
         }
+      : null,
+    cityHub: cityHubSlug
+      ? { slug: cityHubSlug, path: `advisers/${cityHubSlug}`, label: `Advisers in ${firm.city}` }
+      : null,
+    aumHub: band
+      ? { slug: `aum/${band[0]}`, path: `advisers/aum/${band[0]}`, label: `Advisers with ${band[1]} AUM` }
       : null,
   }
 }
