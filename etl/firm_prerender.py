@@ -142,6 +142,16 @@ def load_extras(directory: Path) -> dict:
     }
 
 
+def _aum_change_clause(multiple: float) -> str:
+    """Match GrowthCard.jsx: fell / was unchanged / grew."""
+    formatted = fmt_multiple(multiple)
+    if formatted == "unchanged":
+        return "was unchanged"
+    if formatted.startswith("−"):
+        return f"fell {formatted[1:]}"
+    return f"grew {formatted}"
+
+
 def _growth_sentence(firm: dict, extras: dict) -> str | None:
     growth = extras.get("growth") or {}
     entry = (growth.get("firms") or {}).get(str(firm["crd"]))
@@ -152,11 +162,16 @@ def _growth_sentence(firm: dict, extras: dict) -> str | None:
         multiple = entry.get(f"a{period}")
         if multiple is None:
             continue
-        text = f"Over the last {period} years, regulatory AUM grew {fmt_multiple(multiple)}"
+        text = f"Over the last {period} years, regulatory AUM {_aum_change_clause(multiple)}"
         rank = entry.get(f"r{period}")
-        if rank is not None and seg:
-            floor = round((growth.get("rank_floor") or 1e8) / 1e6)
-            text += f", faster than {max(1, min(99, rank))}% of {seg[2]} that started above ${floor}M"
+        # Rank is present only for firms whose starting AUM cleared the floor.
+        # A decline is not a growth rank, so the comparison stays off then too.
+        if multiple > 1 and rank is not None and seg:
+            capped = max(1, min(99, int(rank)))
+            if capped >= 50:
+                text += f", faster than {capped}% of peers"
+            else:
+                text += f", slower than {100 - capped}% of peers"
         return text + "."
     return None
 

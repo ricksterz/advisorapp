@@ -88,19 +88,28 @@ export function firmDescription(firm, archived = false) {
   return clip(text)
 }
 
+function aumChangeClause(multiple) {
+  // Match GrowthCard.jsx: fell / was unchanged / grew.
+  const formatted = fmtMultiple(multiple)
+  if (formatted === 'unchanged') return 'was unchanged'
+  if (formatted.startsWith('−')) return `fell ${formatted.slice(1)}`
+  return `grew ${formatted}`
+}
+
 function growthSentence(firm, growth) {
   const entry = growth?.entry
   if (!entry) return null
   const seg = firmSegment(firm)
-  const plural = seg ? SEGMENT_BY_ID[seg].plural : null
   for (const period of [10, 5, 3]) {
     const multiple = entry[`a${period}`]
     if (multiple == null) continue
-    let text = `Over the last ${period} years, regulatory AUM grew ${fmtMultiple(multiple)}`
+    let text = `Over the last ${period} years, regulatory AUM ${aumChangeClause(multiple)}`
     const rank = entry[`r${period}`]
-    if (rank != null && plural) {
-      const floor = Math.round((growth.rankFloor || 1e8) / 1e6)
-      text += `, faster than ${Math.max(1, Math.min(99, rank))}% of ${plural} that started above $${floor}M`
+    // Rank is present only when starting AUM cleared the cohort floor.
+    // Leave the comparison out when AUM fell or the firm is unranked.
+    if (multiple > 1 && rank != null && seg) {
+      const capped = Math.max(1, Math.min(99, rank))
+      text += capped >= 50 ? `, faster than ${capped}% of peers` : `, slower than ${100 - capped}% of peers`
     }
     return `${text}.`
   }
